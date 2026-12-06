@@ -3,6 +3,10 @@ import './Homepage.css'
 // import CourseTable from '../components/shared/CourseTable';
 import {useEffect, useState} from "react";
 
+async function returnArtifactsTime(time){
+
+}
+
 function Leaderboard({time}){
     const listOfArtifacts = returnArtifactsTime(time)
     const top10 = listOfArtifacts.map( (artifact, index) =>
@@ -76,6 +80,14 @@ export default function Homepage() {
             <div className="course-card">
                 <h1 className="header">Top Artifacts this Week</h1>
                 <Leaderboard time="week"/>
+            </div>
+            <div className="course-card">
+                <h1 className="header">Top Artifacts this Month</h1>
+                <Leaderboard time="month"/>
+            </div>
+            <div className="course-card">
+                <h1 className="header">Top Artifacts this Year</h1>
+                <Leaderboard time="year"/>
             </div>
             <button className="signout" onClick={handleSignOut}>Sign out</button>
         </div>
