@@ -34,3 +34,21 @@ ul li:hover {
   background-color: #f8f8f8;
   color: #000000
 }
+
+.Navbar {
+    overflow-x: auto;
+    white-space: nowrap;
+}
+
+.Navbar ul {
+    display: flex;
+    gap: 1rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.Navbar li {
+    flex-shrink: 0;
+    cursor: pointer;
+}

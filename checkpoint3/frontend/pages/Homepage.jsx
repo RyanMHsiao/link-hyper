@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import './Homepage.css'
 // import CourseTable from '../components/shared/CourseTable';
 import {useEffect, useState} from "react";
+import Navbar from './Navbar';
 
 async function returnArtifactsTime(time){
 
@@ -161,14 +162,7 @@ export default function Homepage() {
 
 
         <div className="instructor-dashboard">
-            <div className="Navbar">
-                <ul>
-                    <li>Home</li>
-                    <li onClick={handleForum}>Forums</li>
-                    <li onClick={handleProfile}>Profile</li>
-                    <li onClick={handleSignOut}>Sign out</li>
-                </ul>
-            </div>
+            <Navbar />
 
             <div className="course-card">
                 <h1 className="header">Top Artifacts by your Followers This Week</h1>

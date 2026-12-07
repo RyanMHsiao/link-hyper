@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import './Homepage.css'
-// import CourseTable from '../components/shared/CourseTable';
 import {useEffect, useState} from "react";
+import Navbar from './Navbar.jsx';
 
 
 function Followers(){
@@ -124,51 +124,6 @@ function Forum(){
     )
 }
 export default function UserPage() {
-    const navigate = useNavigate();
-
-    const handleSignOut = async () => {
-        try {
-            // await fetch('http://localhost:5000/logOut', {
-            //     method: 'POST',
-            //     credentials: 'include',
-            // });
-        }
-        catch (err) {
-            console.error('Logout Request Failed: ', err);
-        }
-        finally {
-            navigate('/');
-        }
-    }
-
-    const handleHome = async() => {
-
-        try {
-
-        }
-        catch (err){
-
-        }
-        finally {
-            navigate('/homepage');
-        }
-    }
-
-    const handleForum = async() => {
-        try {
-            // await fetch('http://localhost:5000/logOut', {
-            //     method: 'POST',
-            //     credentials: 'include',
-            // });
-        }
-        catch (err) {
-            console.error('Logout Request Failed: ', err);
-        }
-        finally {
-            navigate('/forum');
-        }
-
-    }
 
     const handleFollower = async() => {
         try {
@@ -218,40 +173,12 @@ export default function UserPage() {
 
     }
 
-    // useEffect(() => {
-    //     fetch('http://localhost:5000/listClassProfessor', {
-    //       method: 'GET',
-    //       credentials: 'include',
-    //     })
-    //       .then((res) => {
-    //         if (!res.ok) throw new Error('Could not load your classes.');
-    //         return res.json();
-    //       })
-    //       .then((data) => {
-    //         setCourses(data);
-    //       })
-    //       .catch((err) => {
-    //         setError(err.message);
-    //       });
-    //     }, []);
-
-    // if (error) return <p role="alert">{error}</p>;
-
-
 
     return (
 
 
         <div className="instructor-dashboard">
-            <div className="Navbar">
-
-                <ul>
-                    <li onClick={handleHome}>Home</li>
-                    <li onClick={handleForum}>Forums</li>
-                    <li>Profile</li>
-                    <li onClick={handleSignOut}>Sign out</li>
-                </ul>
-            </div>
+            <Navbar />
             {/* Need to get profile code for this in a bit */}
             <h1>Profile of User</h1>
 
