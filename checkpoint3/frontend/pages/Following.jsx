@@ -1,128 +1,91 @@
-import { useNavigate } from 'react-router-dom';
-import './Homepage.css'
-import {useEffect, useState} from "react";
+import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import Navbar from './Navbar';
+import Pagination from '../util/Pagination';
 
-function ListOfUsers({type}){
-    // const listFollowers = followers(type)
-    // const followers = listFollowers.map( (following) =>
-    //      <tr key={following.id}>
-    //         <td>{following.user}</td>
-    //         <td>{following.time}</td>
-    //     </tr>
-    // )
-    return (
-        <table> 
-            <thead>
-                <tr>
-                    <th>User</th>
-                    <th>Timestamp of follow</th>
-                </tr>
-            
-            </thead>
-            <tbody>
-                {/* {followers} */}
-            </tbody>
-        </table>
-
-    )
-}
-
-export default function Following(){
-const [courses, setCourses] = useState([]);
+export default function Following() {
+    const [currentUser, setCurrentUser] = useState('');
+    const [following, setFollowing] = useState([]);
+    const [offset, setOffset] = useState(0);
+    const [isLast, setIsLast] = useState(true);
     const [error, setError] = useState('');
-    const navigate = useNavigate();
 
-    const handleSignOut = async () => {
-        try {
-            // await fetch('http://localhost:5000/logOut', {
-            //     method: 'POST',
-            //     credentials: 'include',
-            // });
-        }
-        catch (err) {
-            console.error('Logout Request Failed: ', err);
-        }
-        finally {
-            navigate('/');
-        }
-    }
-        const handleHome = async() => {
+    useEffect(() => {
+        fetch('http://localhost:5000/currentUser', {
+            method: 'GET',
+            credentials: 'include',
+        })
+            .then((res) => {
+                if (!res.ok) throw new Error('Could not load current user.');
+                return res.json();
+            })
+            .then((data) => {
+                setCurrentUser(data.username);
+            })
+            .catch((err) => {
+                setError(err.message);
+            });
+    }, []);
 
-        try {
+    useEffect(() => {
+        if (!currentUser) return;
 
-        }
-        catch (err){
+        const params = new URLSearchParams({
+            offset: String(offset),
+            follower: currentUser,
+            strictfollower: 'true',
+        });
 
-        }
-        finally {
-            navigate('/homepage');
-        }
-    }
-
-    const handleForum = async() => {
-        try {
-            // await fetch('http://localhost:5000/logOut', {
-            //     method: 'POST',
-            //     credentials: 'include',
-            // });
-        }
-        catch (err) {
-            console.error('Logout Request Failed: ', err);
-        }
-        finally {
-            navigate('/forum');
-        }
-
-    }
-    const handleProfile = async() => {
-        try {
-
-        }
-        catch (err) {
-
-        }
-        finally {
-            navigate('/user')
-        }
-    }
-
-    // useEffect(() => {
-    //     fetch('http://localhost:5000/listClassProfessor', {
-    //       method: 'GET',
-    //       credentials: 'include',
-    //     })
-    //       .then((res) => {
-    //         if (!res.ok) throw new Error('Could not load your classes.');
-    //         return res.json();
-    //       })
-    //       .then((data) => {
-    //         setCourses(data);
-    //       })
-    //       .catch((err) => {
-    //         setError(err.message);
-    //       });
-    //     }, []);
+        fetch(`http://localhost:5000/searchFollows?${params.toString()}`, {
+            method: 'GET',
+            credentials: 'include',
+        })
+            .then((res) => {
+                if (!res.ok) throw new Error('Could not load following users.');
+                return res.json();
+            })
+            .then((data) => {
+                setError('');
+                setFollowing(data.results ?? []);
+                setIsLast(Boolean(data.last));
+            })
+            .catch((err) => {
+                setError(err.message);
+            });
+    }, [currentUser, offset]);
 
     if (error) return <p role="alert">{error}</p>;
 
-
-
     return (
-        <div className="instructor-dashboard">
-            <div className="Navbar">
+        <div>
+            <Navbar />
+            <h1>Following</h1>
 
-                <ul>
-                    <li onClick={handleHome}>Home</li>
-                    <li onClick={handleForum}>Forums</li>
-                    <li onClick={handleProfile}>Profile</li>
-                    <li onClick={handleSignOut}>Sign out</li>
-                </ul>
-            </div>
-            <div className="course-card">
-                <h1 className="header">List of People this person follows</h1>
-                <ListOfUsers type="following"/>
-            </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Following User</th>
+                        <th>Followed At</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {following.map((item, index) => (
+                        <tr key={`${item.follower}-${item.followinguser}-${index}`}>
+                            <td>
+                                <Link to={`/user/${item.followinguser}`}>{item.followinguser}</Link>
+                            </td>
+                            <td>{item.followtime}</td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
 
+            <Pagination
+                offset={offset}
+                isLast={isLast}
+                pageSize={10}
+                onOffsetChange={setOffset}
+            />
         </div>
-    )
+    );
 }

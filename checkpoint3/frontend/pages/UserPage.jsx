@@ -125,6 +125,8 @@ function Forum(){
 }
 export default function UserPage() {
 
+	const navigate = useNavigate();
+
     const handleFollower = async() => {
         try {
             // await fetch('http://localhost:5000/logOut', {

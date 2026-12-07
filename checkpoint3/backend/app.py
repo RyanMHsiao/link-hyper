@@ -66,46 +66,190 @@ def logout():
     response = redirect('http://localhost:5173/')
     unset_jwt_cookies(response)
     return response
+ 
+@app.route('/currentUser', methods=['GET'])
+@jwt_required()
+def currentUser():
+    return jsonify({"username": get_jwt_identity()}), 200
 
+# TODO update this to be more like the OtherUser.jsx
 @app.route('/inspectForum/<int:forumthreadid>', methods=['GET'])
 def inspectForum(forumthreadid):
     cur = _conn.cursor()
     response = jsonify({'none': 'todo'})
     return response
 
-@app.route('/listForums', methods=['GET'])
-def listForumsList():
+# Function that takes a list of searchable fields and creates
+# named parameters to be put into an SQL statement.
+# Designed for SQL statements that get a list of items based on
+# whether specific fields are text matches.
+# Search functions are also used in cases of listing with no condition
+def build_search_parameters(args, searchable_fields, page_size=10):
+    offset_raw = args.get('offset', '0')
+    try:
+        offset = max(0, int(offset_raw))
+    except ValueError:
+        offset = 0
+
+    params = {
+        "fetch_limit": page_size + 1,
+        "offset": offset,
+    }
+
+    for field in searchable_fields:
+        raw_val = args.get(field, '')
+        is_strict = args.get(f"strict{field}", '') == 'true'
+        escaped = (
+            raw_val.replace('\\', '\\\\')
+                   .replace('%', '\\%')
+                   .replace('_', '\\_')
+        )
+        if is_strict:
+            pattern = escaped
+        elif escaped == '':
+            pattern = '%'
+        else:
+            pattern = f"%{escaped}%"
+
+        params[f"{field}_pattern"] = pattern
+
+    return params
+
+# Currently unused because forumlist is searched, here as an example
+@app.route('/searchForums', methods=['GET'])
+@jwt_required()
+def searchForums():
     cur = _conn.cursor()
+
+    params = build_search_parameters(
+        request.args,
+        ['forumthreadname', 'originalposter'],
+        page_size=10,
+    )
+
     query = """
-        SELECT
-            ft.forumthreadid,
-            ft.forumthreadname,
-            COUNT(DISTINCT m.poster),
-            (SELECT m2.content
-                FROM message m2
-                WHERE m2.forumthreadid = ft.forumthreadid
-                ORDER BY m2.posttime DESC, m2.messageid DESC
-                LIMIT 1),
-            ft.createtime,
-            MAX(m.posttime)
-        FROM forumthread ft
-        LEFT JOIN message m ON m.forumthreadid = ft.forumthreadid
-        GROUP BY ft.forumthreadid, ft.forumthreadname, ft.createtime
-        ORDER BY COALESCE(MAX(m.posttime), ft.createtime) DESC, ft.createtime DESC, ft.forumthreadid DESC
+        WITH matched_forums AS (
+            SELECT forumthreadid, forumthreadname, originalposter, createtime, internallinkid
+            FROM forumthread
+            WHERE forumthreadname LIKE :forumthreadname_pattern ESCAPE '\\'
+              AND originalposter LIKE :originalposter_pattern ESCAPE '\\'
+            ORDER BY createtime DESC, forumthreadid DESC
+            LIMIT :fetch_limit OFFSET :offset
+        )
+        SELECT forumthreadid, forumthreadname, originalposter, createtime, internallinkid
+        FROM matched_forums
     """
-    rows = cur.execute(query).fetchall()
 
-    listReturn = []
-    for row in rows:
-        listReturn.append({
-            'id': row[0],
-            'forumName': row[1],
-            'users': row[2],
-            'lastMessage': row[3] if row[3] is not None else "No messages",
-            'createdAt': formatTime(row[4])
-        })
+    rows = cur.execute(query, params).fetchall()
+    has_next = len(rows) > 10
+    page_rows = rows[:10]
 
-    return jsonify(listReturn)
+    forums = [
+        {
+            "forumthreadid": row[0],
+            "forumthreadname": row[1],
+            "originalposter": row[2],
+            "createtime": formatTime(row[3]),
+            "internallinkid": row[4],
+        }
+        for row in page_rows
+    ]
+
+    return jsonify({
+        "last": not has_next,
+        "results": forums,
+    }), 200
+
+@app.route('/searchForumList', methods=['GET'])
+@jwt_required()
+def searchForumList():
+    cur = _conn.cursor()
+    params = build_search_parameters(request.args, [], page_size=10)
+
+    query = """
+        WITH matched_forums AS (
+            SELECT
+                forumthreadid,
+                forumthreadname,
+                users,
+                last_message,
+                createtime,
+                last_post_time
+            FROM forumlist
+            ORDER BY COALESCE(last_post_time, createtime) DESC, forumthreadid DESC
+            LIMIT :fetch_limit OFFSET :offset
+        )
+        SELECT
+            forumthreadid,
+            forumthreadname,
+            users,
+            last_message,
+            createtime,
+            last_post_time
+        FROM matched_forums
+    """
+
+    rows = cur.execute(query, params).fetchall()
+    has_next = len(rows) > 10
+    page_rows = rows[:10]
+
+    forums = [
+        {
+            "id": row[0],
+            "forumName": row[1],
+            "users": row[2],
+            "lastMessage": row[3] or "(No messages)",
+            "createdAt": formatTime(row[4]),
+            "lastPostTime": formatTime(row[5])
+        }
+        for row in page_rows
+    ]
+
+    return jsonify({
+        "last": not has_next,
+        "results": forums,
+    }), 200
+
+@app.route('/searchFollows', methods=['GET'])
+@jwt_required()
+def searchFollows():
+    cur = _conn.cursor()
+    params = build_search_parameters(
+        request.args,
+        ['follower', 'followinguser'],
+        page_size=10,
+    )
+
+    query = """
+        WITH matched_follows AS (
+            SELECT follower, followinguser, followtime
+            FROM follows
+            WHERE follower LIKE :follower_pattern ESCAPE '\\'
+            AND followinguser LIKE :followinguser_pattern ESCAPE '\\'
+            ORDER BY followtime DESC, follower ASC, followinguser ASC
+            LIMIT :fetch_limit OFFSET :offset
+        )
+        SELECT follower, followinguser, followtime
+        FROM matched_follows
+    """
+
+    rows = cur.execute(query, params).fetchall()
+    has_next = len(rows) > 10
+    page_rows = rows[:10]
+
+    results = [
+        {
+            "follower": row[0],
+            "followinguser": row[1],
+            "followtime": formatTime(row[2]),
+        }
+        for row in page_rows
+    ]
+
+    return jsonify({
+        "last": not has_next,
+        "results": results,
+    }), 200
 
 @app.route('/listFollowing', methods=['GET'])
 @jwt_required()
@@ -273,5 +417,29 @@ def unblockUser(blocking):
         cur.execute(delete, [blocker, blocking])
     return jsonify({"status": "unblocked"}), 200
 
+# TODO: Organize this stuff better
+# Put initialization stuff into a file, search stuff into a file,
+# state change endpoints into a file
 if __name__ == '__main__':
+    cur = _conn.cursor()
+    cur.execute("DROP VIEW IF EXISTS forumlist")
+    cur.execute("""
+    CREATE VIEW forumlist AS
+    SELECT
+        ft.forumthreadid AS forumthreadid,
+        ft.forumthreadname AS forumthreadname,
+        COUNT(DISTINCT m.poster) AS users,
+        (SELECT m2.content
+            FROM message m2
+            WHERE m2.forumthreadid = ft.forumthreadid
+            ORDER BY m2.posttime DESC, m2.messageid DESC
+            LIMIT 1) AS last_message,
+        ft.createtime AS createtime,
+        MAX(m.posttime) AS last_post_time
+    FROM forumthread ft
+    LEFT JOIN message m ON m.forumthreadid = ft.forumthreadid
+    GROUP BY ft.forumthreadid, ft.forumthreadname, ft.createtime
+    ORDER BY COALESCE(MAX(m.posttime), ft.createtime) DESC, ft.createtime DESC, ft.forumthreadid DESC
+    """)
+    _conn.commit()
     app.run(host="0.0.0.0", port=5000)

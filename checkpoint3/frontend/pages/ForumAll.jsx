@@ -1,48 +1,17 @@
-import { useNavigate, Link } from 'react-router-dom';
-import './Homepage.css';
-import { useEffect, useState } from "react";
+import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
 import Navbar from './Navbar';
+import Pagination from '../util/Pagination';
 
-function ForumList({ forums }) {
-    return (
-        <table>
-            <thead>
-                <tr>
-                    <th>Forum Name</th>
-                    <th>Users</th>
-                    <th>Last Message</th>
-                    <th>Date of Creation</th>
-                </tr>
-            </thead>
-            <tbody>
-				{forums.map((forum, index) => (
-					<tr key={forum.id ?? index}>
-						<td><Link to={`/forum/${forum.id}`}>{forum.forumName}</Link></td>
-						<td>{forum.users}</td>
-						<td>{forum.lastMessage}</td>
-						<td>{forum.createdAt}</td>
-					</tr>
-				))}
-            </tbody>
-        </table>
-    );
-}
-
-export default function Forum() {
-    const navigate = useNavigate();
+function ForumList() {
     const [forums, setForums] = useState([]);
+    const [offset, setOffset] = useState(0);
+    const [isLast, setIsLast] = useState(true);
     const [error, setError] = useState('');
 
-    const handleHome = async () => {
-        navigate('/homepage');
-    };
-
-    const handleProfile = async () => {
-        navigate('/user');
-    };
-
     useEffect(() => {
-        fetch('http://localhost:5000/listForums', {
+        const params = new URLSearchParams({ offset: String(offset) });
+        fetch(`http://localhost:5000/searchForumList?${params.toString()}`, {
             method: 'GET',
             credentials: 'include',
         })
@@ -51,22 +20,58 @@ export default function Forum() {
                 return res.json();
             })
             .then((data) => {
-                setForums(data);
+                setError('');
+                setForums(data.results ?? []);
+                setIsLast(Boolean(data.last));
             })
             .catch((err) => {
                 setError(err.message);
             });
-    }, []);
+    }, [offset]);
 
     if (error) return <p role="alert">{error}</p>;
 
+    return (
+        <div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Forum Name</th>
+                        <th>Users</th>
+                        <th>Last Message</th>
+                        <th>Created At</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {forums.map((forum, index) => (
+                        <tr key={forum.id ?? index}>
+                            <td><Link to={`/forum/${forum.id}`}>{forum.forumName}</Link></td>
+                            <td>{forum.users}</td>
+                            <td>{forum.lastMessage}</td>
+                            <td>{forum.createdAt}</td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+
+            <Pagination
+                offset={offset}
+                isLast={isLast}
+                pageSize={10}
+                onOffsetChange={setOffset}
+            />
+        </div>
+    );
+}
+
+export default function Forum() {
     return (
         <div className="instructor-dashboard">
             <Navbar />
 
             <div className="course-card">
                 <h1 className="header">List of All Forums</h1>
-                <ForumList forums={forums} />
+                <ForumList />
             </div>
         </div>
     );
