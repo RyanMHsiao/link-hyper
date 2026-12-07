@@ -5,13 +5,11 @@ import Login from '../pages/LoginPage.jsx'
 import Signup from '../pages/SignupPage.jsx'
 import Homepage from '../pages/Homepage.jsx'
 import Forum from '../pages/ForumAll.jsx'
+import ForumIndividual from '../pages/ForumIndividual.jsx'
 import UserPage from '../pages/UserPage.jsx'
 import Blocklist from '../pages/Blocklist.jsx'
 import Following from '../pages/Following.jsx'
 import Follower from '../pages/Follower.jsx'
-// import Student from './pages/StudentDash.jsx'
-// import Instructor from './pages/InstructorDash.jsx'
-// import StudentList from './pages/StudentsInCourse.jsx'
 
 export default function App(){
     // <Route path="/AdminDash" element={<Admin />}/>
@@ -22,6 +20,7 @@ export default function App(){
                 <Route path="/signup" element={<Signup />}/>
                 <Route path="/homepage" element={<Homepage />}/>
                 <Route path="/forum" element={<Forum />}/>
+				<Route path="/forum/:forumid" element={<ForumIndividual />}/>
                 <Route path="/user" element={<UserPage />}/>
                 <Route path="/blocked" element={<Blocklist />}/>
                 <Route path="/following" element={<Following />}/>
