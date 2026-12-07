@@ -6,7 +6,7 @@ from flask_admin.base import MenuLink
 from dotenv import load_dotenv
 from flask_bcrypt import Bcrypt
 import os
-# from flask_socketio import SocketIO, join_room, leave_room, send, emit
+from flask_socketio import SocketIO, join_room, leave_room, send, emit
 import random, string
 import sqlite3
 from sqlite3 import Error
