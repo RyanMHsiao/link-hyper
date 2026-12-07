@@ -21,7 +21,7 @@ app.config["SECRET_KEY"] = os.getenv("REGULAR_SECRET")
 app.config["JWT_SECRET_KEY"] = os.getenv("JWT_SECRET")
 app.config["JWT_TOKEN_LOCATION"] = ["cookies"]
 app.config["JWT_COOKIE_SECURE"] = False
-app.config["JWT_COOKIE_CSRF_PROTECT"] = True
+app.config["JWT_COOKIE_CSRF_PROTECT"] = False # For development purposes
 jwt = JWTManager(app)
 
 database = r"db.sqlite"
@@ -154,6 +154,124 @@ def listBlockedList():
         })
 
     return jsonify(listReturn)
+
+# OtherUser endpoints
+@app.route('/getUser/<username>', methods=['GET'])
+@jwt_required()
+def getUser(username):
+    current_user = get_jwt_identity()
+    cur = _conn.cursor()
+
+    query = """
+        SELECT
+            u.username,
+            u.jointime,
+            EXISTS (
+                SELECT 1
+                FROM follows f
+                WHERE f.follower = ? AND f.followinguser = u.username
+            ),
+            EXISTS (
+                SELECT 1
+                FROM block b
+                WHERE b.blocker = ? AND b.blocking = u.username
+            )
+        FROM user u
+        WHERE u.username = ?
+    """
+    row = cur.execute(query, [current_user, current_user, username]).fetchone()
+
+    if row is None:
+        return jsonify({"error": "User does not exist"}), 404
+
+    return jsonify({
+        "username": row[0],
+        "jointime": formatTime(row[1]),
+        "isFollowing": bool(row[2]),
+        "isBlocked": bool(row[3]),
+        "isSelf": current_user == row[0]
+    }), 200
+
+@app.route('/follow/<followinguser>', methods=['POST'])
+@jwt_required()
+def followUser(followinguser):
+    follower = get_jwt_identity()
+    if follower == followinguser:
+        return jsonify({"error": "User may not follow self"}), 400
+    valid_users = """SELECT (SELECT EXISTS (SELECT * FROM user WHERE username = ?))
+            AND (SELECT EXISTS (SELECT * FROM user WHERE username = ?))"""
+    already_follows = "SELECT EXISTS (SELECT * FROM follows WHERE follower = ? AND followinguser = ?)"
+    blocked = "SELECT EXISTS (SELECT * FROM block WHERE blocker = ? AND blocking = ?)"
+    insert = "INSERT INTO follows(follower, followinguser, followtime) VALUES(?, ?, ?)"
+    cur = _conn.cursor()
+    if not cur.execute(valid_users, [follower, followinguser]).fetchone()[0]:
+        return jsonify({"error": "User does not exist"}), 400
+    if cur.execute(blocked, [follower, followinguser]).fetchone()[0]:
+        return jsonify({"error": "Cannot follow blocked user"}), 400
+    if cur.execute(already_follows, [follower, followinguser]).fetchone()[0]:
+        return jsonify({"error": "Already following user"}), 400
+    with _conn:
+        cur.execute(insert, [follower, followinguser, int(time.time())])
+    return jsonify({"status": "followed"}), 200
+
+@app.route('/unfollow/<followinguser>', methods=['POST'])
+@jwt_required()
+def unfollowUser(followinguser):
+    follower = get_jwt_identity()
+    if follower == followinguser:
+        return jsonify({"error": "User may not unfollow self"}), 400
+    valid_users = """SELECT (SELECT EXISTS (SELECT * FROM user WHERE username = ?))
+            AND (SELECT EXISTS (SELECT * FROM user WHERE username = ?))"""
+    already_follows = "SELECT EXISTS (SELECT * FROM follows WHERE follower = ? AND followinguser = ?)"
+    delete = "DELETE FROM follows WHERE follower = ? AND followinguser = ?"
+    cur = _conn.cursor()
+    if not cur.execute(valid_users, [follower, followinguser]).fetchone()[0]:
+        return jsonify({"error": "User does not exist"}), 400
+    if not cur.execute(already_follows, [follower, followinguser]).fetchone()[0]:
+        return jsonify({"error": "Not following user"}), 400
+    with _conn:
+        cur.execute(delete, [follower, followinguser])
+    return jsonify({"status": "unfollowed"}), 200
+
+@app.route('/block/<blocking>', methods=['POST'])
+@jwt_required()
+def blockUser(blocking):
+    blocker = get_jwt_identity()
+    if blocker == blocking:
+        return jsonify({"error": "User may not block self"}), 400
+    valid_users = """SELECT (SELECT EXISTS (SELECT * FROM user WHERE username = ?))
+            AND (SELECT EXISTS (SELECT * FROM user WHERE username = ?))"""
+    already_blocks = "SELECT EXISTS (SELECT * FROM block WHERE blocker = ? AND blocking = ?)"
+    delete = "DELETE FROM follows WHERE follower = ? AND followinguser = ?"
+    insert = "INSERT INTO block(blocker, blocking, blocktime) VALUES(?, ?, ?)"
+    cur = _conn.cursor()
+    if not cur.execute(valid_users, [blocker, blocking]).fetchone()[0]:
+        return jsonify({"error": "User does not exist"}), 400
+    if cur.execute(already_blocks, [blocker, blocking]).fetchone()[0]:
+        return jsonify({"error": "Already blocking user"}), 400
+    with _conn:
+        cur.execute(delete, [blocker, blocking])
+        cur.execute(insert, [blocker, blocking, int(time.time())])
+    return jsonify({"status": "blocked"}), 200
+
+@app.route('/unblock/<blocking>', methods=['POST'])
+@jwt_required()
+def unblockUser(blocking):
+    blocker = get_jwt_identity()
+    if blocker == blocking:
+        return jsonify({"error": "User may not unblock self"}), 400
+    valid_users = """SELECT (SELECT EXISTS (SELECT * FROM user WHERE username = ?))
+            AND (SELECT EXISTS (SELECT * FROM user WHERE username = ?))"""
+    already_blocks = "SELECT EXISTS (SELECT * FROM block WHERE blocker = ? AND blocking = ?)"
+    delete = "DELETE FROM block WHERE blocker = ? AND blocking = ?"
+    cur = _conn.cursor()
+    if not cur.execute(valid_users, [blocker, blocking]).fetchone()[0]:
+        return jsonify({"error": "User does not exist"}), 400
+    if not cur.execute(already_blocks, [blocker, blocking]).fetchone()[0]:
+        return jsonify({"error": "Not blocking user"}), 400
+    with _conn:
+        cur.execute(delete, [blocker, blocking])
+    return jsonify({"status": "unblocked"}), 200
 
 if __name__ == '__main__':
     app.run(host="0.0.0.0", port=5000)

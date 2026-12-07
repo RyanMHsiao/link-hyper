@@ -7,6 +7,7 @@ import Homepage from '../pages/Homepage.jsx'
 import Forum from '../pages/ForumAll.jsx'
 import ForumIndividual from '../pages/ForumIndividual.jsx'
 import UserPage from '../pages/UserPage.jsx'
+import OtherUser from '../pages/OtherUser.jsx'
 import Blocklist from '../pages/Blocklist.jsx'
 import Following from '../pages/Following.jsx'
 import Follower from '../pages/Follower.jsx'
@@ -22,6 +23,7 @@ export default function App(){
                 <Route path="/forum" element={<Forum />}/>
 				<Route path="/forum/:forumid" element={<ForumIndividual />}/>
                 <Route path="/user" element={<UserPage />}/>
+				<Route path="/user/:userid" element={<OtherUser />}/>
                 <Route path="/blocked" element={<Blocklist />}/>
                 <Route path="/following" element={<Following />}/>
                 <Route path="/follower" element={<Follower />}/>
