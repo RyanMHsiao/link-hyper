@@ -67,6 +67,12 @@ def logout():
     unset_jwt_cookies(response)
     return response
 
+@app.route('/inspectForum/<int:forumthreadid>', methods=['GET'])
+def inspectForum(forumthreadid):
+    cur = _conn.cursor()
+    response = jsonify({'none': 'todo'})
+    return response
+
 @app.route('/listForums', methods=['GET'])
 def listForumsList():
     cur = _conn.cursor()

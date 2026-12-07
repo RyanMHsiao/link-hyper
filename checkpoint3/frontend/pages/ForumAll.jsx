@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import './Homepage.css';
 import { useEffect, useState } from "react";
 import Navbar from './Navbar';
@@ -15,14 +15,14 @@ function ForumList({ forums }) {
                 </tr>
             </thead>
             <tbody>
-                {forums.map((forum, index) => (
-                    <tr key={forum.id ?? index}>
-                        <td>{forum.forumName}</td>
-                        <td>{forum.users}</td>
-                        <td>{forum.lastMessage}</td>
-                        <td>{forum.createdAt}</td>
-                    </tr>
-                ))}
+				{forums.map((forum, index) => (
+					<tr key={forum.id ?? index}>
+						<td><Link to={`/forum/${forum.id}`}>{forum.forumName}</Link></td>
+						<td>{forum.users}</td>
+						<td>{forum.lastMessage}</td>
+						<td>{forum.createdAt}</td>
+					</tr>
+				))}
             </tbody>
         </table>
     );
