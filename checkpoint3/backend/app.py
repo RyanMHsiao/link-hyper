@@ -67,6 +67,40 @@ def logout():
     unset_jwt_cookies(response)
     return response
 
+@app.route('/listForums', methods=['GET'])
+def listForumsList():
+    cur = _conn.cursor()
+    query = """
+        SELECT
+            ft.forumthreadid,
+            ft.forumthreadname,
+            COUNT(DISTINCT m.poster),
+            (SELECT m2.content
+                FROM message m2
+                WHERE m2.forumthreadid = ft.forumthreadid
+                ORDER BY m2.posttime DESC, m2.messageid DESC
+                LIMIT 1),
+            ft.createtime,
+            MAX(m.posttime)
+        FROM forumthread ft
+        LEFT JOIN message m ON m.forumthreadid = ft.forumthreadid
+        GROUP BY ft.forumthreadid, ft.forumthreadname, ft.createtime
+        ORDER BY COALESCE(MAX(m.posttime), ft.createtime) DESC, ft.createtime DESC, ft.forumthreadid DESC
+    """
+    rows = cur.execute(query).fetchall()
+
+    listReturn = []
+    for row in rows:
+        listReturn.append({
+            'id': row[0],
+            'forumName': row[1],
+            'users': row[2],
+            'lastMessage': row[3] if row[3] is not None else "No messages",
+            'createdAt': formatTime(row[4])
+        })
+
+    return jsonify(listReturn)
+
 @app.route('/listFollowing', methods=['GET'])
 @jwt_required()
 def listFollowingList():
