@@ -4,7 +4,9 @@ const NAV_ITEMS = [
     { label: 'Home', path: '/homepage' },
     { label: 'Forums', path: '/forum' },
     { label: 'Profile', path: '/user' },
-    { label: 'Search', path: '/search' }
+    { label: 'Search', path: '/search' },
+	{ label: 'Vertex', path: '/vertexcanon' },
+	{ label: 'Arc', path: '/arccanon' }
 ];
 
 export default function Navbar() {
