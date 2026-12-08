@@ -17,7 +17,7 @@ ul {
 
 ul li {
   float: left;
-  width: 25%;
+  /* Can add percentage here for nice display */
   text-align: center;
 }
 

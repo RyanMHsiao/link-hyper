@@ -11,6 +11,7 @@ import OtherUser from '../pages/OtherUser.jsx'
 import Blocklist from '../pages/Blocklist.jsx'
 import Following from '../pages/Following.jsx'
 import Follower from '../pages/Follower.jsx'
+import GeneralSearch from '../pages/GeneralSearch.jsx'
 
 export default function App(){
     // <Route path="/AdminDash" element={<Admin />}/>
@@ -27,6 +28,7 @@ export default function App(){
                 <Route path="/blocked" element={<Blocklist />}/>
                 <Route path="/following" element={<Following />}/>
                 <Route path="/follower" element={<Follower />}/>
+                <Route path="/search" element={<GeneralSearch />}/>
 
                 {/* <Route path="/StudentDash" element={<Student />}/>
                 <Route path="/InstructorDash" element={<Instructor />}/>

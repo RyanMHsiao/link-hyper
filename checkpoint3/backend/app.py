@@ -66,7 +66,7 @@ def logout():
     response = redirect('http://localhost:5173/')
     unset_jwt_cookies(response)
     return response
- 
+
 @app.route('/currentUser', methods=['GET'])
 @jwt_required()
 def currentUser():
@@ -78,6 +78,16 @@ def inspectForum(forumthreadid):
     cur = _conn.cursor()
     response = jsonify({'none': 'todo'})
     return response
+
+def escape_like_keyword(kw):
+    if not kw:
+        return ""
+    escaped = (
+        kw.replace("\\", "\\\\")
+          .replace("%", "\\%")
+          .replace("_", "\\_")
+    )
+    return escaped
 
 # Function that takes a list of searchable fields and creates
 # named parameters to be put into an SQL statement.
@@ -99,11 +109,7 @@ def build_search_parameters(args, searchable_fields, page_size=10):
     for field in searchable_fields:
         raw_val = args.get(field, '')
         is_strict = args.get(f"strict{field}", '') == 'true'
-        escaped = (
-            raw_val.replace('\\', '\\\\')
-                   .replace('%', '\\%')
-                   .replace('_', '\\_')
-        )
+        escaped = escape_like_keyword(raw_val)
         if is_strict:
             pattern = escaped
         elif escaped == '':
@@ -114,6 +120,80 @@ def build_search_parameters(args, searchable_fields, page_size=10):
         params[f"{field}_pattern"] = pattern
 
     return params
+
+# For the user-facing general search function
+@app.route('/searchPublicTupleData', methods=['GET'])
+@jwt_required()
+def searchPublicTupleData():
+    cur = _conn.cursor()
+
+    offset_raw = request.args.get('offset', '0')
+    try:
+        offset = max(0, int(offset_raw))
+    except ValueError:
+        offset = 0
+
+    raw_keywords = [request.args.get(f"kw{i}", "") for i in range(5)]
+
+    params = {
+        "fetch_limit": 11,
+        "offset": offset,
+    }
+    for i, kw in enumerate(raw_keywords):
+        params[f"kw{i}_active"] = 1 if kw != "" else 0
+        params[f"kw{i}_pat"] = f"%{escape_like_keyword(kw)}%"
+        params[f"kw{i}_len"] = len(kw) if kw != "" else 0
+
+    query = """
+        WITH scored AS (
+            SELECT
+                rel,
+                id1,
+                id2,
+                data,
+                (
+                    CASE WHEN :kw0_active = 1 AND data LIKE :kw0_pat ESCAPE '\\' THEN 1 ELSE 0 END +
+                    CASE WHEN :kw1_active = 1 AND data LIKE :kw1_pat ESCAPE '\\' THEN 1 ELSE 0 END +
+                    CASE WHEN :kw2_active = 1 AND data LIKE :kw2_pat ESCAPE '\\' THEN 1 ELSE 0 END +
+                    CASE WHEN :kw3_active = 1 AND data LIKE :kw3_pat ESCAPE '\\' THEN 1 ELSE 0 END +
+                    CASE WHEN :kw4_active = 1 AND data LIKE :kw4_pat ESCAPE '\\' THEN 1 ELSE 0 END
+                ) AS match_count,
+                (
+                    CASE WHEN :kw0_active = 1 AND data LIKE :kw0_pat ESCAPE '\\' THEN :kw0_len ELSE 0 END +
+                    CASE WHEN :kw1_active = 1 AND data LIKE :kw1_pat ESCAPE '\\' THEN :kw1_len ELSE 0 END +
+                    CASE WHEN :kw2_active = 1 AND data LIKE :kw2_pat ESCAPE '\\' THEN :kw2_len ELSE 0 END +
+                    CASE WHEN :kw3_active = 1 AND data LIKE :kw3_pat ESCAPE '\\' THEN :kw3_len ELSE 0 END +
+                    CASE WHEN :kw4_active = 1 AND data LIKE :kw4_pat ESCAPE '\\' THEN :kw4_len ELSE 0 END
+                ) AS matched_chars
+            FROM PublicTupleData
+        )
+        SELECT rel, id1, id2
+        FROM scored
+        WHERE (
+            :kw0_active + :kw1_active + :kw2_active + :kw3_active + :kw4_active = 0
+            OR match_count > 0
+        )
+        ORDER BY match_count DESC, matched_chars DESC, LENGTH(data) ASC, rel ASC, id1 ASC, id2 ASC
+        LIMIT :fetch_limit OFFSET :offset
+    """
+
+    rows = cur.execute(query, params).fetchall()
+    has_next = len(rows) > 10
+    page_rows = rows[:10]
+
+    results = [
+        {
+            "rel": row[0],
+            "id1": row[1],
+            "id2": row[2],
+        }
+        for row in page_rows
+    ]
+
+    return jsonify({
+        "last": not has_next,
+        "results": results,
+    }), 200
 
 # Return list of messages from a forum
 @app.route('/getMessage/<forumID>', methods=['GET'])
@@ -127,7 +207,7 @@ def searchMessage(forumID):
     query = """
         SELECT M.poster AS poster, M.content AS content, M.posttime AS posttime, count(L.messageid) AS likeCount, M.messageid AS messageid
         FROM message M
-        LEFT JOIN likes L ON L.messageid = M.messageid 
+        LEFT JOIN likes L ON L.messageid = M.messageid
         WHERE M.forumthreadid = :forumID
         GROUP BY M.messageid
         ORDER BY M.posttime DESC
@@ -138,7 +218,6 @@ def searchMessage(forumID):
     FROM likes L
     JOIN message M ON L.messageid = M.messageid
     WHERE L.username = :username AND M.forumthreadid = :forumID
-
     """
 
     rows = cur.execute(query, params).fetchall()
@@ -514,5 +593,67 @@ if __name__ == '__main__':
     GROUP BY ft.forumthreadid, ft.forumthreadname, ft.createtime
     ORDER BY COALESCE(MAX(m.posttime), ft.createtime) DESC, ft.createtime DESC, ft.forumthreadid DESC
     """)
+    cur.execute("DROP VIEW IF EXISTS PublicTupleData")
+    cur.execute("""
+    CREATE VIEW PublicTupleData AS
+    SELECT 'forumthread' AS rel,
+           CAST(forumthreadid AS TEXT) AS id1,
+           CAST(forumthreadname AS TEXT) AS id2,
+           'forumthreadid:' || forumthreadid || ';forumthreadname:' || forumthreadname || ';originalposter:' || originalposter || ';internallinkid:' || internallinkid || ';' AS data
+    FROM forumthread
+    UNION ALL
+    SELECT 'message' AS rel,
+           CAST(messageid AS TEXT) AS id1,
+           CAST(poster AS TEXT) AS id2,
+           'messageid:' || messageid || ';forumthreadid:' || forumthreadid || ';content:' || content || ';poster:' || poster || ';' AS data
+    FROM message
+    UNION ALL
+    SELECT 'follows' AS rel,
+           CAST(follower AS TEXT) AS id1,
+           CAST(followinguser AS TEXT) AS id2,
+           'follower:' || follower || ';followinguser:' || followinguser || ';' AS data
+    FROM follows
+    UNION ALL
+    SELECT 'likes' AS rel,
+           CAST(username AS TEXT) AS id1,
+           CAST(messageid AS TEXT) AS id2,
+           'username:' || username || ';messageid:' || messageid || ';' AS data
+    FROM likes
+    UNION ALL
+    SELECT 'favorites' AS rel,
+           CAST(username AS TEXT) AS id1,
+           CAST(vertexid AS TEXT) AS id2,
+           'username:' || username || ';vertexid:' || vertexid || ';' AS data
+    FROM favorites
+    UNION ALL
+    SELECT 'vertexcanon' AS rel,
+           CAST(vertexcanonid AS TEXT) AS id1,
+           CAST(vertexcanonname AS TEXT) AS id2,
+           'vertexcanonid:' || vertexcanonid || ';vertexcanonname:' || vertexcanonname || ';creator:' || creator || ';' AS data
+    FROM vertexcanon
+    UNION ALL
+    SELECT 'vertex' AS rel,
+           CAST(vertexid AS TEXT) AS id1,
+           CAST(vertexname AS TEXT) AS id2,
+           'vertexid:' || vertexid || ';vertexcanonid:' || vertexcanonid || ';vertexname:' || vertexname || ';cataloguer:' || cataloguer || ';metadata:' || COALESCE(metadata, 'null') || ';content:' || COALESCE(content, 'null') || ';' AS data
+    FROM vertex
+    UNION ALL
+    SELECT 'arccanon' AS rel,
+           CAST(arccanonid AS TEXT) AS id1,
+           CAST(arccanonname AS TEXT) AS id2,
+           'arccanonid:' || arccanonid || ';arccanonname:' || arccanonname || ';creator:' || creator || ';' AS data
+    FROM arccanon
+    UNION ALL
+    SELECT 'arc' AS rel,
+           CAST(arcid AS TEXT) AS id1,
+           CAST(arcname AS TEXT) AS id2,
+           'arcid:' || arcid || ';arccanonid:' || arccanonid || ';arcname:' || arcname || ';arcdescription:' || arcdescription || ';creator:' || creator || ';' AS data
+    FROM arc
+    UNION ALL
+    SELECT 'internallink' AS rel,
+           CAST(internallinkid AS TEXT) AS id1,
+           CAST(creator AS TEXT) AS id2,
+           'internallinkid:' || internallinkid || ';arcid:' || arcid || ';fromvertexid:' || fromvertexid || ';tovertexid:' || tovertexid || ';creator:' || creator || ';' AS data
+    FROM internallink""")
     _conn.commit()
     app.run(host="0.0.0.0", port=5000)
