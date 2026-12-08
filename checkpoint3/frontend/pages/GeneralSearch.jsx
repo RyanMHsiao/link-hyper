@@ -102,69 +102,43 @@ export default function GeneralSearch() {
                                     case 'forumthread':
                                         return (
                                             <tr key={key}>
-                                                <td>forumthread | {item.id1} | {item.id2}</td>
+												<td>Forum <Link to={`/forum/${item.id1}`}>{item.id2}</Link></td>
                                             </tr>
                                         );
                                     case 'message':
                                         return (
                                             <tr key={key}>
-                                                <td>message | {item.id1} | <Link to={`/user/${item.id2}`}>{item.id2}</Link></td>
-                                            </tr>
-                                        );
-                                    case 'follows':
-                                        return (
-                                            <tr key={key}>
-                                                <td>
-                                                    <Link to={`/user/${item.id1}`}>{item.id1}</Link> follows <Link to={`/user/${item.id2}`}>{item.id2}</Link>
-                                                </td>
-                                            </tr>
-                                        );
-                                    case 'likes':
-                                        return (
-                                            <tr key={key}>
-                                                <td>
-                                                    <Link to={`/user/${item.id1}`}>{item.id1}</Link> likes message {item.id2}
-                                                </td>
-                                            </tr>
-                                        );
-                                    case 'favorites':
-                                        return (
-                                            <tr key={key}>
-                                                <td>
-                                                    <Link to={`/user/${item.id1}`}>{item.id1}</Link> favorites vertex {item.id2}
-                                                </td>
+												<td>Message by <Link to={`/user/${item.id2}`}>{item.id2}</Link> in <Link to={`/forum/${item.id1}`}>{item.id1}</Link></td>
                                             </tr>
                                         );
                                     case 'vertexcanon':
                                         return (
                                             <tr key={key}>
-                                                <td>vertexcanon | {item.id1} | {item.id2}</td>
+												<td>Vertex canon <Link to={`/vertexcanon/${item.id1}`}>{item.id2}</Link></td>
                                             </tr>
                                         );
                                     case 'vertex':
                                         return (
                                             <tr key={key}>
-                                                <td>vertex | {item.id1} | {item.id2}</td>
+												<td>Vertex <Link to={`/vertex/${item.id1}`}>{item.id2}</Link></td>
                                             </tr>
                                         );
                                     case 'arccanon':
                                         return (
                                             <tr key={key}>
-                                                <td>arccanon | {item.id1} | {item.id2}</td>
+												<td>Arc canon <Link to={`/arccanon/${item.id1}`}>{item.id2}</Link></td>
                                             </tr>
                                         );
                                     case 'arc':
                                         return (
                                             <tr key={key}>
-                                                <td>arc | {item.id1} | {item.id2}</td>
+												<td>Arc <Link to={`/arc/${item.id1}`}>{item.id2}</Link></td>
                                             </tr>
                                         );
                                     case 'internallink':
                                         return (
                                             <tr key={key}>
-                                                <td>
-                                                    {item.id1} created by <Link to={`/user/${item.id2}`}>{item.id2}</Link>
-                                                </td>
+												<td><Link to={`/internallink/${item.id1}`}>Internal link</Link> created by <Link to={`/user/${item.id2}`}>{item.id2}</Link></td>
                                             </tr>
                                         );
                                     default:
