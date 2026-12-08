@@ -321,6 +321,31 @@ def searchMessage(forumID):
         "results": messages,
     }), 200
 
+@app.route('/sendMessage/<int:forumID>', methods=['POST'])
+@jwt_required()
+def sendMessage(forumID):
+    poster = get_jwt_identity()
+    data = request.get_json(silent=True) or {}
+    content = (data.get('content') or '').strip()
+
+    if len(content) < 1:
+        return jsonify({"error": "Message cannot be empty"}), 400
+
+    valid_user = "SELECT EXISTS (SELECT * FROM user WHERE username = ?)"
+    valid_forum = "SELECT EXISTS (SELECT * FROM forumthread WHERE forumthreadid = ?)"
+    insert = """
+        INSERT INTO message(messageid, forumthreadid, content, poster, posttime)
+        VALUES(COALESCE((SELECT MAX(messageid) FROM message), 0) + 1, ?, ?, ?, ?)
+    """
+    cur = _conn.cursor()
+    if not cur.execute(valid_user, [poster]).fetchone()[0]:
+        return jsonify({"error": "User does not exist"}), 400
+    if not cur.execute(valid_forum, [forumID]).fetchone()[0]:
+        return jsonify({"error": "Forum does not exist"}), 400
+    with _conn:
+        cur.execute(insert, [forumID, content, poster, int(time.time())])
+    return jsonify({"status": "sent"}), 200
+
 # Currently unused because forumlist is searched, here as an example
 @app.route('/searchForums', methods=['GET'])
 @jwt_required()
@@ -1264,6 +1289,22 @@ def createVertexCanon(vertexcanonname):
         return jsonify({"error": "User does not exist"}), 400
     with _conn:
         cur.execute(insert, [vertexcanonname, creator, int(time.time())])
+    return jsonify({"status": "created"}), 201
+
+@app.route('/createArcCanon/<arccanonname>', methods=['POST'])
+@jwt_required()
+def createArcCanon(arccanonname):
+    creator = get_jwt_identity()
+    if len(arccanonname) < 1 or len(arccanonname) > 255:
+        return jsonify({"error": "Arc canon name must have 1-255 characters"}), 400
+    valid_user = "SELECT EXISTS (SELECT * FROM user WHERE username = ?)"
+    insert = """INSERT INTO arccanon(arccanonid, arccanonname, creator, createtime)
+            VALUES(COALESCE((SELECT MAX(arccanonid) FROM arccanon), 0) + 1, ?, ?, ?)"""
+    cur = _conn.cursor()
+    if not cur.execute(valid_user, [creator]).fetchone()[0]:
+        return jsonify({"error": "User does not exist"}), 400
+    with _conn:
+        cur.execute(insert, [arccanonname, creator, int(time.time())])
     return jsonify({"status": "created"}), 201
 
 # TODO: Organize this stuff better
