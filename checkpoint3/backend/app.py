@@ -463,6 +463,602 @@ def searchFollows():
         "results": results,
     }), 200
 
+@app.route('/searchVertexCanonList', methods=['GET'])
+@jwt_required()
+def searchVertexCanonList():
+    cur = _conn.cursor()
+    params = build_search_parameters(request.args, [], page_size=10)
+
+    query = """
+        WITH matched_canons AS (
+            SELECT
+                vertexcanonid,
+                vertexcanonname,
+                vertexes,
+                last_vertex,
+                createtime,
+                last_catalog_time
+            FROM vertexcanonlist
+            ORDER BY COALESCE(last_catalog_time, createtime) DESC, createtime DESC, vertexcanonid DESC
+            LIMIT :fetch_limit OFFSET :offset
+        )
+        SELECT
+            vertexcanonid,
+            vertexcanonname,
+            vertexes,
+            last_vertex,
+            createtime,
+            last_catalog_time
+        FROM matched_canons
+    """
+
+    rows = cur.execute(query, params).fetchall()
+    has_next = len(rows) > 10
+    page_rows = rows[:10]
+
+    canons = [
+        {
+            "id": row[0],
+            "vertexcanonname": row[1],
+            "vertexes": row[2],
+            "lastVertex": row[3] or "(No vertexes)",
+            "createdAt": formatTime(row[4]),
+            "lastCatalogTime": formatTime(row[5]),
+        }
+        for row in page_rows
+    ]
+
+    return jsonify({
+        "last": not has_next,
+        "results": canons,
+    }), 200
+
+@app.route('/searchVertexCanonVertexes/<int:vertexcanonid>', methods=['GET'])
+@jwt_required()
+def searchVertexCanonVertexes(vertexcanonid):
+    cur = _conn.cursor()
+    params = build_search_parameters(request.args, [], page_size=10)
+    params["vertexcanonid"] = vertexcanonid
+
+    query = """
+        WITH matched_vertexes AS (
+            SELECT
+                vertexid,
+                vertexcanonid,
+                vertexname,
+                cataloguer,
+                cataloguetime,
+                content
+            FROM vertex
+            WHERE vertexcanonid = :vertexcanonid
+            ORDER BY cataloguetime DESC, vertexid DESC
+            LIMIT :fetch_limit OFFSET :offset
+        )
+        SELECT
+            vertexid,
+            vertexcanonid,
+            vertexname,
+            cataloguer,
+            cataloguetime,
+            content
+        FROM matched_vertexes
+    """
+
+    rows = cur.execute(query, params).fetchall()
+    has_next = len(rows) > 10
+    page_rows = rows[:10]
+
+    vertexes = [
+        {
+            "vertexid": row[0],
+            "vertexcanonid": row[1],
+            "vertexname": row[2],
+            "cataloguer": row[3],
+            "cataloguetime": formatTime(row[4]),
+            "content": row[5] or "",
+        }
+        for row in page_rows
+    ]
+
+    return jsonify({
+        "last": not has_next,
+        "results": vertexes,
+    }), 200
+
+@app.route('/createVertex/<int:vertexcanonid>', methods=['POST'])
+@jwt_required()
+def createVertex(vertexcanonid):
+    cataloguer = get_jwt_identity()
+    data = request.get_json(silent=True) or {}
+    vertexname = (data.get('vertexname') or '').strip()
+    content = data.get('content', '')
+
+    if len(vertexname) < 1 or len(vertexname) > 40:
+        return jsonify({"error": "Vertex name must have 1-40 characters"}), 400
+    if len(content) > 255:
+        return jsonify({"error": "Content must have at most 255 characters"}), 400
+
+    valid_user = "SELECT EXISTS (SELECT * FROM user WHERE username = ?)"
+    valid_canon = "SELECT EXISTS (SELECT * FROM vertexcanon WHERE vertexcanonid = ?)"
+    insert = """
+        INSERT INTO vertex(vertexid, vertexcanonid, vertexname, cataloguer, cataloguetime, metadata, content)
+        VALUES(COALESCE((SELECT MAX(vertexid) FROM vertex), 0) + 1, ?, ?, ?, ?, '', ?)
+    """
+    cur = _conn.cursor()
+    if not cur.execute(valid_user, [cataloguer]).fetchone()[0]:
+        return jsonify({"error": "User does not exist"}), 400
+    if not cur.execute(valid_canon, [vertexcanonid]).fetchone()[0]:
+        return jsonify({"error": "Vertex canon does not exist"}), 400
+    with _conn:
+        cur.execute(insert, [vertexcanonid, vertexname, cataloguer, int(time.time()), content])
+    return jsonify({"status": "created"}), 201
+
+@app.route('/getVertex/<int:vertexid>', methods=['GET'])
+@jwt_required()
+def getVertex(vertexid):
+    username = get_jwt_identity()
+    cur = _conn.cursor()
+
+    query = """
+        SELECT
+            v.vertexid,
+            v.vertexcanonid,
+            v.vertexname,
+            v.cataloguer,
+            v.cataloguetime,
+            v.content,
+            EXISTS (
+                SELECT 1
+                FROM favorites f
+                WHERE f.username = ? AND f.vertexid = v.vertexid
+            )
+        FROM vertex v
+        WHERE v.vertexid = ?
+    """
+    row = cur.execute(query, [username, vertexid]).fetchone()
+    if row is None:
+        return jsonify({"error": "Vertex does not exist"}), 404
+
+    return jsonify({
+        "vertexid": row[0],
+        "vertexcanonid": row[1],
+        "vertexname": row[2],
+        "cataloguer": row[3],
+        "cataloguetime": formatTime(row[4]),
+        "content": row[5] or "",
+        "isFavorited": bool(row[6]),
+    }), 200
+
+@app.route('/favoriteVertex/<int:vertexid>', methods=['POST'])
+@jwt_required()
+def favoriteVertex(vertexid):
+    username = get_jwt_identity()
+    valid_user = "SELECT EXISTS (SELECT * FROM user WHERE username = ?)"
+    valid_vertex = "SELECT EXISTS (SELECT * FROM vertex WHERE vertexid = ?)"
+    already_fav = "SELECT EXISTS (SELECT * FROM favorites WHERE username = ? AND vertexid = ?)"
+    insert = "INSERT INTO favorites(username, vertexid, favoritetime) VALUES(?, ?, ?)"
+    cur = _conn.cursor()
+    if not cur.execute(valid_user, [username]).fetchone()[0]:
+        return jsonify({"error": "User does not exist"}), 400
+    if not cur.execute(valid_vertex, [vertexid]).fetchone()[0]:
+        return jsonify({"error": "Vertex does not exist"}), 400
+    if cur.execute(already_fav, [username, vertexid]).fetchone()[0]:
+        return jsonify({"error": "Already favorited vertex"}), 400
+    with _conn:
+        cur.execute(insert, [username, vertexid, int(time.time())])
+    return jsonify({"status": "favorited"}), 200
+
+@app.route('/unfavoriteVertex/<int:vertexid>', methods=['POST'])
+@jwt_required()
+def unfavoriteVertex(vertexid):
+    username = get_jwt_identity()
+    valid_user = "SELECT EXISTS (SELECT * FROM user WHERE username = ?)"
+    already_fav = "SELECT EXISTS (SELECT * FROM favorites WHERE username = ? AND vertexid = ?)"
+    delete = "DELETE FROM favorites WHERE username = ? AND vertexid = ?"
+    cur = _conn.cursor()
+    if not cur.execute(valid_user, [username]).fetchone()[0]:
+        return jsonify({"error": "User does not exist"}), 400
+    if not cur.execute(already_fav, [username, vertexid]).fetchone()[0]:
+        return jsonify({"error": "Not favorited vertex"}), 400
+    with _conn:
+        cur.execute(delete, [username, vertexid])
+    return jsonify({"status": "unfavorited"}), 200
+
+@app.route('/searchReadableInternalLink', methods=['GET'])
+@jwt_required()
+def searchReadableInternalLink():
+    cur = _conn.cursor()
+    params = build_search_parameters(
+        request.args,
+        ['fromvertexid', 'tovertexid'],
+        page_size=10,
+    )
+
+    query = """
+        WITH matched_links AS (
+            SELECT
+                internallinkid,
+                arcid,
+                arcname,
+                fromvertexid,
+                fromvertexname,
+                tovertexid,
+                tovertexname,
+                creator,
+                createtime
+            FROM ReadableInternalLink
+            WHERE fromvertexid LIKE :fromvertexid_pattern ESCAPE '\\'
+              AND tovertexid LIKE :tovertexid_pattern ESCAPE '\\'
+            ORDER BY createtime DESC, internallinkid DESC
+            LIMIT :fetch_limit OFFSET :offset
+        )
+        SELECT
+            internallinkid,
+            arcid,
+            arcname,
+            fromvertexid,
+            fromvertexname,
+            tovertexid,
+            tovertexname,
+            creator,
+            createtime
+        FROM matched_links
+    """
+
+    rows = cur.execute(query, params).fetchall()
+    has_next = len(rows) > 10
+    page_rows = rows[:10]
+
+    links = [
+        {
+            "internallinkid": row[0],
+            "arcid": row[1],
+            "arcname": row[2],
+            "fromvertexid": row[3],
+            "fromvertexname": row[4],
+            "tovertexid": row[5],
+            "tovertexname": row[6],
+            "creator": row[7],
+            "createtime": formatTime(row[8]),
+        }
+        for row in page_rows
+    ]
+
+    return jsonify({
+        "last": not has_next,
+        "results": links,
+    }), 200
+
+@app.route('/searchArcCanonList', methods=['GET'])
+@jwt_required()
+def searchArcCanonList():
+    cur = _conn.cursor()
+    params = build_search_parameters(request.args, [], page_size=10)
+
+    query = """
+        WITH matched_canons AS (
+            SELECT
+                arccanonid,
+                arccanonname,
+                arcs,
+                last_arc,
+                createtime,
+                last_arc_time
+            FROM arccanonlist
+            ORDER BY COALESCE(last_arc_time, createtime) DESC, createtime DESC, arccanonid DESC
+            LIMIT :fetch_limit OFFSET :offset
+        )
+        SELECT
+            arccanonid,
+            arccanonname,
+            arcs,
+            last_arc,
+            createtime,
+            last_arc_time
+        FROM matched_canons
+    """
+
+    rows = cur.execute(query, params).fetchall()
+    has_next = len(rows) > 10
+    page_rows = rows[:10]
+
+    canons = [
+        {
+            "id": row[0],
+            "arccanonname": row[1],
+            "arcs": row[2],
+            "lastArc": row[3] or "(No arcs)",
+            "createdAt": formatTime(row[4]),
+            "lastArcTime": formatTime(row[5]),
+        }
+        for row in page_rows
+    ]
+
+    return jsonify({
+        "last": not has_next,
+        "results": canons,
+    }), 200
+
+@app.route('/searchArcCanonArcs/<int:arccanonid>', methods=['GET'])
+@jwt_required()
+def searchArcCanonArcs(arccanonid):
+    cur = _conn.cursor()
+    params = build_search_parameters(request.args, [], page_size=10)
+    params["arccanonid"] = arccanonid
+
+    query = """
+        WITH matched_arcs AS (
+            SELECT
+                arcid,
+                arccanonid,
+                arcname,
+                arcdescription,
+                creator,
+                createtime
+            FROM arc
+            WHERE arccanonid = :arccanonid
+            ORDER BY createtime DESC, arcid DESC
+            LIMIT :fetch_limit OFFSET :offset
+        )
+        SELECT
+            arcid,
+            arccanonid,
+            arcname,
+            arcdescription,
+            creator,
+            createtime
+        FROM matched_arcs
+    """
+
+    rows = cur.execute(query, params).fetchall()
+    has_next = len(rows) > 10
+    page_rows = rows[:10]
+
+    arcs = [
+        {
+            "arcid": row[0],
+            "arccanonid": row[1],
+            "arcname": row[2],
+            "arcdescription": row[3] or "",
+            "creator": row[4],
+            "createtime": formatTime(row[5]),
+        }
+        for row in page_rows
+    ]
+
+    return jsonify({
+        "last": not has_next,
+        "results": arcs,
+    }), 200
+
+
+@app.route('/createArc/<int:arccanonid>', methods=['POST'])
+@jwt_required()
+def createArc(arccanonid):
+    creator = get_jwt_identity()
+    data = request.get_json(silent=True) or {}
+    arcname = (data.get('arcname') or '').strip()
+    arcdescription = (data.get('arcdescription') or '').strip()
+
+    if len(arcname) < 1 or len(arcname) > 40:
+        return jsonify({"error": "Arc name must have 1-40 characters"}), 400
+    if len(arcdescription) > 255:
+        return jsonify({"error": "Arc description must have at most 255 characters"}), 400
+
+    valid_user = "SELECT EXISTS (SELECT * FROM user WHERE username = ?)"
+    valid_canon = "SELECT EXISTS (SELECT * FROM arccanon WHERE arccanonid = ?)"
+    insert = """
+        INSERT INTO arc(arcid, arccanonid, arcname, arcdescription, creator, createtime)
+        VALUES(COALESCE((SELECT MAX(arcid) FROM arc), 0) + 1, ?, ?, ?, ?, ?)
+    """
+    cur = _conn.cursor()
+    if not cur.execute(valid_user, [creator]).fetchone()[0]:
+        return jsonify({"error": "User does not exist"}), 400
+    if not cur.execute(valid_canon, [arccanonid]).fetchone()[0]:
+        return jsonify({"error": "Arc canon does not exist"}), 400
+    with _conn:
+        cur.execute(insert, [arccanonid, arcname, arcdescription, creator, int(time.time())])
+    return jsonify({"status": "created"}), 201
+
+
+@app.route('/getArc/<int:arcid>', methods=['GET'])
+@jwt_required()
+def getArc(arcid):
+    cur = _conn.cursor()
+    query = """
+        SELECT
+            a.arcid,
+            a.arccanonid,
+            a.arcname,
+            a.arcdescription,
+            a.creator,
+            a.createtime
+        FROM arc a
+        WHERE a.arcid = ?
+    """
+    row = cur.execute(query, [arcid]).fetchone()
+    if row is None:
+        return jsonify({"error": "Arc does not exist"}), 404
+
+    return jsonify({
+        "arcid": row[0],
+        "arccanonid": row[1],
+        "arcname": row[2],
+        "arcdescription": row[3] or "",
+        "creator": row[4],
+        "createtime": formatTime(row[5]),
+    }), 200
+
+
+@app.route('/searchArcInternalLinks/<int:arcid>', methods=['GET'])
+@jwt_required()
+def searchArcInternalLinks(arcid):
+    cur = _conn.cursor()
+    params = build_search_parameters(request.args, [], page_size=10)
+    params["arcid"] = arcid
+
+    query = """
+        WITH matched_links AS (
+            SELECT
+                internallinkid,
+                arcid,
+                arcname,
+                fromvertexid,
+                fromvertexname,
+                tovertexid,
+                tovertexname,
+                creator,
+                createtime
+            FROM ReadableInternalLink
+            WHERE arcid = :arcid
+            ORDER BY createtime DESC, internallinkid DESC
+            LIMIT :fetch_limit OFFSET :offset
+        )
+        SELECT
+            internallinkid,
+            arcid,
+            arcname,
+            fromvertexid,
+            fromvertexname,
+            tovertexid,
+            tovertexname,
+            creator,
+            createtime
+        FROM matched_links
+    """
+
+    rows = cur.execute(query, params).fetchall()
+    has_next = len(rows) > 10
+    page_rows = rows[:10]
+
+    links = [
+        {
+            "internallinkid": row[0],
+            "arcid": row[1],
+            "arcname": row[2],
+            "fromvertexid": row[3],
+            "fromvertexname": row[4],
+            "tovertexid": row[5],
+            "tovertexname": row[6],
+            "creator": row[7],
+            "createtime": formatTime(row[8]),
+        }
+        for row in page_rows
+    ]
+
+    return jsonify({
+        "last": not has_next,
+        "results": links,
+    }), 200
+
+
+@app.route('/searchReadableFavorites', methods=['GET'])
+@jwt_required()
+def searchReadableFavorites():
+    cur = _conn.cursor()
+    params = build_search_parameters(request.args, [], page_size=10)
+    params["username"] = get_jwt_identity()
+
+    query = """
+        WITH matched_favs AS (
+            SELECT
+                username,
+                vertexid,
+                vertexname,
+                vertexcanonid,
+                cataloguer,
+                favoritetime
+            FROM ReadableFavorites
+            WHERE username = :username
+            ORDER BY favoritetime DESC, vertexid DESC
+            LIMIT :fetch_limit OFFSET :offset
+        )
+        SELECT
+            username,
+            vertexid,
+            vertexname,
+            vertexcanonid,
+            cataloguer,
+            favoritetime
+        FROM matched_favs
+    """
+
+    rows = cur.execute(query, params).fetchall()
+    has_next = len(rows) > 10
+    page_rows = rows[:10]
+
+    favs = [
+        {
+            "username": row[0],
+            "vertexid": row[1],
+            "vertexname": row[2],
+            "vertexcanonid": row[3],
+            "cataloguer": row[4],
+            "favoritetime": formatTime(row[5]),
+        }
+        for row in page_rows
+    ]
+
+    return jsonify({
+        "last": not has_next,
+        "results": favs,
+    }), 200
+
+
+@app.route('/createInternalLink/<int:arcid>/<int:fromvertexid>/<int:tovertexid>', methods=['POST'])
+@jwt_required()
+def createInternalLink(arcid, fromvertexid, tovertexid):
+    creator = get_jwt_identity()
+    valid_user = "SELECT EXISTS (SELECT * FROM user WHERE username = ?)"
+    valid_arc = "SELECT EXISTS (SELECT * FROM arc WHERE arcid = ?)"
+    valid_from = "SELECT EXISTS (SELECT * FROM vertex WHERE vertexid = ?)"
+    valid_to = "SELECT EXISTS (SELECT * FROM vertex WHERE vertexid = ?)"
+    insert = """
+        INSERT INTO internallink(internallinkid, arcid, fromvertexid, tovertexid, creator, createtime)
+        VALUES(COALESCE((SELECT MAX(internallinkid) FROM internallink), 0) + 1, ?, ?, ?, ?, ?)
+    """
+    cur = _conn.cursor()
+    if not cur.execute(valid_user, [creator]).fetchone()[0]:
+        return jsonify({"error": "User does not exist"}), 400
+    if not cur.execute(valid_arc, [arcid]).fetchone()[0]:
+        return jsonify({"error": "Arc does not exist"}), 400
+    if not cur.execute(valid_from, [fromvertexid]).fetchone()[0] or not cur.execute(valid_to, [tovertexid]).fetchone()[0]:
+        return jsonify({"error": "Vertex does not exist"}), 400
+    with _conn:
+        cur.execute(insert, [arcid, fromvertexid, tovertexid, creator, int(time.time())])
+    return jsonify({"status": "created"}), 201
+
+
+@app.route('/getReadableInternalLink/<int:internallinkid>', methods=['GET'])
+@jwt_required()
+def getReadableInternalLink(internallinkid):
+    cur = _conn.cursor()
+    query = """
+        SELECT
+            internallinkid,
+            arcid,
+            arcname,
+            fromvertexid,
+            fromvertexname,
+            tovertexid,
+            tovertexname
+        FROM ReadableInternalLink
+        WHERE internallinkid = ?
+    """
+    row = cur.execute(query, [internallinkid]).fetchone()
+    if row is None:
+        return jsonify({"error": "Internal link does not exist"}), 404
+
+    return jsonify({
+        "internallinkid": row[0],
+        "arcid": row[1],
+        "arcname": row[2],
+        "fromvertexid": row[3],
+        "fromvertexname": row[4],
+        "tovertexid": row[5],
+        "tovertexname": row[6],
+    }), 200
+
 @app.route('/listFollowing', methods=['GET'])
 @jwt_required()
 def listFollowingList():
@@ -654,6 +1250,22 @@ def unblockUser(blocking):
         cur.execute(delete, [blocker, blocking])
     return jsonify({"status": "unblocked"}), 200
 
+@app.route('/createVertexCanon/<vertexcanonname>', methods=['POST'])
+@jwt_required()
+def createVertexCanon(vertexcanonname):
+    creator = get_jwt_identity()
+    if len(vertexcanonname) < 1 or len(vertexcanonname) > 255:
+        return jsonify({"error": "Vertex canon name must have 1-255 characters"}), 400
+    valid_user = "SELECT EXISTS (SELECT * FROM user WHERE username = ?)"
+    insert = """INSERT INTO vertexcanon(vertexcanonid, vertexcanonname, creator, createtime)
+            VALUES(COALESCE((SELECT MAX(vertexcanonid) FROM vertexcanon), 0) + 1, ?, ?, ?)"""
+    cur = _conn.cursor()
+    if not cur.execute(valid_user, [creator]).fetchone()[0]:
+        return jsonify({"error": "User does not exist"}), 400
+    with _conn:
+        cur.execute(insert, [vertexcanonname, creator, int(time.time())])
+    return jsonify({"status": "created"}), 201
+
 # TODO: Organize this stuff better
 # Put initialization stuff into a file, search stuff into a file,
 # state change endpoints into a file
@@ -740,5 +1352,72 @@ if __name__ == '__main__':
            CAST(creator AS TEXT) AS id2,
            'internallinkid:' || internallinkid || ';arcid:' || arcid || ';fromvertexid:' || fromvertexid || ';tovertexid:' || tovertexid || ';creator:' || creator || ';' AS data
     FROM internallink""")
+    cur.execute("DROP VIEW IF EXISTS vertexcanonlist")
+    cur.execute("""
+    CREATE VIEW vertexcanonlist AS
+    SELECT
+        vc.vertexcanonid AS vertexcanonid,
+        vc.vertexcanonname AS vertexcanonname,
+        COUNT(v.vertexid) AS vertexes,
+        (
+            SELECT v2.vertexname
+            FROM vertex v2
+            WHERE v2.vertexcanonid = vc.vertexcanonid
+            ORDER BY v2.cataloguetime DESC, v2.vertexid DESC
+            LIMIT 1
+        ) AS last_vertex,
+        vc.createtime AS createtime,
+        MAX(v.cataloguetime) AS last_catalog_time
+    FROM vertexcanon vc
+    LEFT JOIN vertex v ON v.vertexcanonid = vc.vertexcanonid
+    GROUP BY vc.vertexcanonid, vc.vertexcanonname, vc.createtime""")
+    cur.execute("DROP VIEW IF EXISTS arccanonlist")
+    cur.execute("""
+    CREATE VIEW arccanonlist AS
+    SELECT
+        ac.arccanonid AS arccanonid,
+        ac.arccanonname AS arccanonname,
+        COUNT(a.arcid) AS arcs,
+        (
+            SELECT a2.arcname
+            FROM arc a2
+            WHERE a2.arccanonid = ac.arccanonid
+            ORDER BY a2.createtime DESC, a2.arcid DESC
+            LIMIT 1
+        ) AS last_arc,
+        ac.createtime AS createtime,
+        MAX(a.createtime) AS last_arc_time
+    FROM arccanon ac
+    LEFT JOIN arc a ON a.arccanonid = ac.arccanonid
+    GROUP BY ac.arccanonid, ac.arccanonname, ac.createtime""")
+    cur.execute("DROP VIEW IF EXISTS ReadableInternalLink")
+    cur.execute("""
+    CREATE VIEW ReadableInternalLink AS
+    SELECT
+        il.internallinkid AS internallinkid,
+        il.arcid AS arcid,
+        a.arcname AS arcname,
+        il.fromvertexid AS fromvertexid,
+        vf.vertexname AS fromvertexname,
+        il.tovertexid AS tovertexid,
+        vt.vertexname AS tovertexname,
+        il.creator AS creator,
+        il.createtime AS createtime
+    FROM internallink il
+    JOIN arc a ON a.arcid = il.arcid
+    JOIN vertex vf ON vf.vertexid = il.fromvertexid
+    JOIN vertex vt ON vt.vertexid = il.tovertexid""")
     _conn.commit()
+    cur.execute("DROP VIEW IF EXISTS ReadableFavorites")
+    cur.execute("""
+    CREATE VIEW ReadableFavorites AS
+    SELECT
+        f.username AS username,
+        f.vertexid AS vertexid,
+        v.vertexname AS vertexname,
+        v.vertexcanonid AS vertexcanonid,
+        v.cataloguer AS cataloguer,
+        f.favoritetime AS favoritetime
+    FROM favorites f
+    JOIN vertex v ON v.vertexid = f.vertexid""")
     app.run(host="0.0.0.0", port=5000)
