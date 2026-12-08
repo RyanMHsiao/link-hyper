@@ -9,6 +9,7 @@ export default function Following() {
     const [offset, setOffset] = useState(0);
     const [isLast, setIsLast] = useState(true);
     const [error, setError] = useState('');
+    const [refresh, triggerRefresh] = useState(0);
 
     useEffect(() => {
         fetch('http://localhost:5000/currentUser', {
@@ -52,7 +53,20 @@ export default function Following() {
             .catch((err) => {
                 setError(err.message);
             });
-    }, [currentUser, offset]);
+    }, [currentUser, offset, refresh]);
+
+    const runAction = async ( messageId) => {
+        const res = await fetch(`http://localhost:5000/unfollow/${messageId}`, {
+            method: 'POST',
+            credentials: 'include',
+        });
+        if (!res.ok) {
+            const data = await res.json.catch(() => ({}))
+            alert(data.error || 'Action failed');
+            return;
+        }
+        triggerRefresh((c) => c + 1)
+    };
 
     if (error) return <p role="alert">{error}</p>;
 
@@ -75,6 +89,7 @@ export default function Following() {
                                 <Link to={`/user/${item.followinguser}`}>{item.followinguser}</Link>
                             </td>
                             <td>{item.followtime}</td>
+                            <td><button onClick={() => runAction(item.followinguser)}>Unfollow</button></td>
                         </tr>
                     ))}
                 </tbody>
