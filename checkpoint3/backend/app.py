@@ -435,8 +435,13 @@ def searchFollows():
             ORDER BY followtime DESC, follower ASC, followinguser ASC
             LIMIT :fetch_limit OFFSET :offset
         )
-        SELECT follower, followinguser, followtime
-        FROM matched_follows
+        SELECT M.follower, M.followinguser, M.followtime, EXISTS (
+            SELECT * 
+            FROM follows f
+            WHERE f.follower = m.followinguser AND f.followinguser = M.follower
+
+        ) AS followback
+        FROM matched_follows M
     """
 
     rows = cur.execute(query, params).fetchall()
@@ -448,6 +453,7 @@ def searchFollows():
             "follower": row[0],
             "followinguser": row[1],
             "followtime": formatTime(row[2]),
+            "followback": bool(row[3])
         }
         for row in page_rows
     ]

@@ -5,7 +5,7 @@ import Navbar from './Navbar.jsx';
 import { Link } from 'react-router-dom';
 
 
-function Followers({expandList}){
+function Followers({expandList, refresh, onChange}){
     const [currentUser, setCurrentUser] = useState('');
     const [followers, setFollowers] = useState([]);
     const [offset, setOffset] = useState(0);
@@ -54,9 +54,25 @@ function Followers({expandList}){
             .catch((err) => {
                 setError(err.message);
             });
-    }, [currentUser, offset]);
+    }, [currentUser, offset, refresh]);
+
+    const runAction = async (endpoint, messageId) => {
+        const res = await fetch(`http://localhost:5000/${endpoint}/${messageId}`, {
+            method: 'POST',
+            credentials: 'include',
+        });
+        if (!res.ok) {
+            const data = await res.json().catch(() => ({}))
+            alert(data.error || 'Action failed');
+            return;
+        }
+        onChange();
+    };
 
     if (error) return <p role="alert">{error}</p>;
+
+    const handleFollow = (messageId) => runAction('follow', messageId);
+    const handleUnfollow = (messageId) => runAction('unfollow', messageId);
 
     return (
         <div>
@@ -75,6 +91,9 @@ function Followers({expandList}){
                                 <Link to={`/user/${item.follower}`}>{item.follower}</Link>
                             </td>
                             <td>{item.followtime}</td>
+                            <td>
+                                {item.followback ? (<button onClick={() => handleUnfollow(item.follower)}>Unfollow</button>) : (<button onClick={() => handleFollow(item.follower)}>Follow</button>)}
+                            </td>
                         </tr>
                     ))}
                 </tbody>
@@ -86,13 +105,13 @@ function Followers({expandList}){
     )
 }
 
-function Following({expandList}) {
+function Following({expandList, refresh, onChange}) {
     const [currentUser, setCurrentUser] = useState('');
     const [following, setFollowing] = useState([]);
     const [offset, setOffset] = useState(0);
     const [isLast, setIsLast] = useState(true);
     const [error, setError] = useState('');
-    const [refresh, triggerRefresh] = useState(0);
+
 
     useEffect(() => {
         fetch('http://localhost:5000/currentUser', {
@@ -144,11 +163,11 @@ function Following({expandList}) {
             credentials: 'include',
         });
         if (!res.ok) {
-            const data = await res.json.catch(() => ({}))
+            const data = await res.json().catch(() => ({}))
             alert(data.error || 'Action failed');
             return;
         }
-        triggerRefresh((c) => c + 1)
+        onChange();
     };
 
     if (error) return <p role="alert">{error}</p>;
@@ -254,6 +273,8 @@ function Forum(){
 export default function UserPage() {
 
 	const navigate = useNavigate();
+    const [refresh, setRefresh] = useState(0);
+    const refreshList = () => setRefresh((c) => c + 1);
 
     const handleFollower = async() => {
         try {
@@ -314,12 +335,12 @@ export default function UserPage() {
 
             <div className="course-card">
                 <h1 className="header">List of Followers</h1>
-                <Followers expandList={handleFollower}/>
+                <Followers expandList={handleFollower} refresh={refresh} onChange={refreshList}/>
             </div>
 
             <div className="course-card">
                 <h1 className="header">Following Users</h1>
-                <Following expandList={handleFollowing}/>
+                <Following expandList={handleFollowing} refresh={refresh} onChange={refreshList}/>
             </div>
 
             <div className="course-card">
