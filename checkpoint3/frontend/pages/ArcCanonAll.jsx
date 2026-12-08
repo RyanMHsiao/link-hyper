@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Navbar from './Navbar';
 import Pagination from '../util/Pagination';
 
-function ArcCanonList() {
+function ArcCanonList({ refreshKey }) {
     const [canons, setCanons] = useState([]);
     const [offset, setOffset] = useState(0);
     const [isLast, setIsLast] = useState(true);
@@ -27,7 +27,7 @@ function ArcCanonList() {
             .catch((err) => {
                 setError(err.message);
             });
-    }, [offset]);
+    }, [offset, refreshKey]);
 
     if (error) return <p role="alert">{error}</p>;
 
@@ -65,13 +65,53 @@ function ArcCanonList() {
 }
 
 export default function ArcCanonAll() {
+    const [canonName, setCanonName] = useState('');
+    const [submitError, setSubmitError] = useState('');
+    const [refreshKey, setRefreshKey] = useState(0);
+
+    const handleCreate = useCallback(async (e) => {
+        e.preventDefault();
+        setSubmitError('');
+
+        try {
+            const res = await fetch(
+                `http://localhost:5000/createArcCanon/${encodeURIComponent(canonName)}`,
+                {
+                    method: 'POST',
+                    credentials: 'include',
+                }
+            );
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                throw new Error(data.error || 'Could not create arc canon.');
+            }
+            setCanonName('');
+            setRefreshKey((k) => k + 1);
+        } catch (err) {
+            setSubmitError(err.message);
+        }
+    }, [canonName]);
+
     return (
         <div className="instructor-dashboard">
             <Navbar />
 
             <div className="course-card">
-                <h1 className="header">List of All Arc Canons</h1>
-                <ArcCanonList />
+                <h1 className="header">Arc Canons</h1>
+
+                <form onSubmit={handleCreate}>
+                    <input
+                        type="text"
+                        value={canonName}
+                        onChange={(e) => setCanonName(e.target.value)}
+                        placeholder="New arc canon name..."
+                        maxLength={255}
+                    />
+                    <button type="submit">Create Arc Canon</button>
+                </form>
+                {submitError && <p role="alert">{submitError}</p>}
+
+                <ArcCanonList refreshKey={refreshKey}/>
             </div>
         </div>
     );

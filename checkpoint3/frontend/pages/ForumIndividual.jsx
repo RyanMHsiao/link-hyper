@@ -4,7 +4,9 @@ import { useEffect, useState } from 'react';
 import Navbar from './Navbar';
 import Pagination from '../util/Pagination';
 
-function MessageList({id}) {
+// Has two refreshes to avoid messing with existing code
+// Not important for functionality
+function MessageList({id, externalRefresh = 0}) {
     const [message, setMessage] = useState([]);
     const [offset, setOffset] = useState(0);
     const [isLast, setIsLast] = useState(true);
@@ -29,15 +31,16 @@ function MessageList({id}) {
             .catch((err) => {
                 setError(err.message);
             });
-    }, [id, offset, refresh]);
+    }, [id, offset, refresh, externalRefresh]);
 
-    
+
     const runAction = async (endpoint, messageId) => {
         const res = await fetch(`http://localhost:5000/${endpoint}/${messageId}`, {
             method: 'POST',
             credentials: 'include',
         });
         if (!res.ok) {
+            const data = await res.json().catch(() => ({}));
             alert(data.error || 'Action failed');
             return;
         }
@@ -88,9 +91,12 @@ function MessageList({id}) {
 
 export default function ForumIndividual() {
     const { forumid } = useParams();
-	// forum is JSON object with the data for the forumthread
-	// and also all the included messages
+        // forum is JSON object with the data for the forumthread
+        // and also all the included messages
     const [forum, setForum] = useState(null);
+    const [newMessage, setNewMessage] = useState('');
+    const [sendError, setSendError] = useState('');
+    const [messageRefresh, setMessageRefresh] = useState(0);
 
     useEffect(() => {
         fetch(`http://localhost:5000/inspectForum/${forumid}`, {
@@ -101,15 +107,47 @@ export default function ForumIndividual() {
             .then((data) => setForum(data));
     }, [forumid]);
 
+    const handleSendMessage = async (e) => {
+        e.preventDefault();
+        setSendError('');
+        try {
+            const res = await fetch(`http://localhost:5000/sendMessage/${forumid}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({ content: newMessage }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                setSendError(data.error || 'Could not send message.');
+                return;
+            }
+            setNewMessage('');
+            setMessageRefresh((c) => c + 1);
+        } catch (err) {
+            setSendError(err.message);
+        }
+    };
+
 
     return (
         <div className="instructor-dashboard">
             <Navbar />
             <div><h2>Welcome to Forum: {forumid}</h2></div>
             <div className="course-card">
-                <MessageList id={forumid}/>
+                <form onSubmit={handleSendMessage}>
+                    <input
+                        type="text"
+                        value={newMessage}
+                        onChange={(e) => setNewMessage(e.target.value)}
+                        placeholder="Write a message..."
+                    />
+                    <button type="submit">Send Message</button>
+                </form>
+                {sendError && <p role="alert">{sendError}</p>}
+                <MessageList id={forumid} externalRefresh={messageRefresh}/>
             </div>
         </div>
-    
+
     );
 }
