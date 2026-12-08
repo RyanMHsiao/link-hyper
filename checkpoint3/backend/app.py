@@ -194,6 +194,85 @@ def searchPublicTupleData():
         "last": not has_next,
         "results": results,
     }), 200
+# Return list of vertexes by people someone follows
+@app.route('/getFollowingVertex', methods=['GET'])
+@jwt_required()
+def returnFollowingVertex():
+    cur = _conn.cursor()
+    params = build_search_parameters(request.args, [], page_size=50)
+    params["username"] = get_jwt_identity()
+
+    query = """
+    SELECT V.vertexname AS 'vertexname', count(*) AS 'count'
+    FROM favorites F
+    JOIN vertex V ON V.vertexid = F.vertexid
+    WHERE F.username IN (
+        SELECT O.followinguser
+        FROM follows O
+        WHERE O.follower = :username
+    )
+    GROUP BY V.vertexid
+    ORDER BY count(*) DESC, V.Vertexname DESC
+    LIMIT :fetch_limit OFFSET :offset
+    """
+
+    rows = cur.execute(query, params).fetchall()
+    has_next = len(rows) > 50
+    page_rows = rows[:50]
+
+    messages = [
+        {
+                "vertexname": row[0],
+                "count": row[1]
+        }
+        for row in page_rows
+    ]
+    
+    return jsonify({
+        "last": not has_next,
+        "results": messages,
+    }), 200
+
+# Return list of vertexes by someone's followers
+@app.route('/getFollowerVertex', methods=['GET'])
+@jwt_required()
+def returnFollowerVertex():
+    cur = _conn.cursor()
+    params = build_search_parameters(request.args, [], page_size=50)
+    params["username"] = get_jwt_identity()
+
+    query = """
+    SELECT V.vertexname AS 'vertexname', count(*) AS 'count'
+    FROM favorites F
+    JOIN vertex V ON V.vertexid = F.vertexid
+    WHERE F.username IN (
+        SELECT O.follower
+        FROM follows O
+        WHERE O.followinguser = :username
+    )
+    GROUP BY V.vertexid
+    ORDER BY count(*) DESC, V.Vertexname DESC
+    LIMIT :fetch_limit OFFSET :offset
+    """
+
+    rows = cur.execute(query, params).fetchall()
+    has_next = len(rows) > 50
+    page_rows = rows[:50]
+
+    messages = [
+        {
+                "vertexname": row[0],
+                "count": row[1]
+        }
+        for row in page_rows
+    ]
+    
+    return jsonify({
+        "last": not has_next,
+        "results": messages,
+    }), 200
+
+
 
 # Return list of messages from a forum
 @app.route('/getMessage/<forumID>', methods=['GET'])
