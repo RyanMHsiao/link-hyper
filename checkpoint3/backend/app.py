@@ -66,7 +66,7 @@ def logout():
     response = redirect('http://localhost:5173/')
     unset_jwt_cookies(response)
     return response
- 
+
 @app.route('/currentUser', methods=['GET'])
 @jwt_required()
 def currentUser():
@@ -193,6 +193,53 @@ def searchPublicTupleData():
     return jsonify({
         "last": not has_next,
         "results": results,
+    }), 200
+
+# Return list of messages from a forum
+@app.route('/getMessage/<forumID>', methods=['GET'])
+@jwt_required()
+def searchMessage(forumID):
+    cur = _conn.cursor()
+    params = build_search_parameters(request.args, [], page_size=50)
+    params["forumID"] = forumID
+    params["username"] = get_jwt_identity()
+
+    query = """
+        SELECT M.poster AS poster, M.content AS content, M.posttime AS posttime, count(L.messageid) AS likeCount, M.messageid AS messageid
+        FROM message M
+        LEFT JOIN likes L ON L.messageid = M.messageid
+        WHERE M.forumthreadid = :forumID
+        GROUP BY M.messageid
+        ORDER BY M.posttime DESC
+        LIMIT :fetch_limit OFFSET :offset
+    """
+    userLiked = """
+    SELECT L.messageid
+    FROM likes L
+    JOIN message M ON L.messageid = M.messageid
+    WHERE L.username = :username AND M.forumthreadid = :forumID
+    """
+
+    rows = cur.execute(query, params).fetchall()
+    liked = {r[0] for r in cur.execute(userLiked, params).fetchall()}
+    has_next = len(rows) > 50
+    page_rows = rows[:50]
+
+    messages = [
+        {
+            "id": row[4],
+            "poster": row[0],
+            "content": row[1],
+            "posttime": formatTime(row[2]),
+            "likeCount": row[3],
+            "viewerLiked": row[4] in liked
+        }
+        for row in page_rows
+    ]
+
+    return jsonify({
+        "last": not has_next,
+        "results": messages,
     }), 200
 
 # Currently unused because forumlist is searched, here as an example
@@ -415,6 +462,31 @@ def getUser(username):
         "isBlocked": bool(row[3]),
         "isSelf": current_user == row[0]
     }), 200
+
+@app.route('/like/<int:messageId>', methods=['POST'])
+@jwt_required()
+def likeMessage(messageId):
+    follower = get_jwt_identity()
+    #Will allow someone to like their own messages, idc
+    likeMessage = """
+    INSERT OR IGNORE INTO likes(username, messageid, liketime) VALUES(?, ?, ?)
+    """
+    cur = _conn.cursor()
+    with _conn:
+        cur.execute(likeMessage, [follower, messageId, int(time.time())])
+    return jsonify({"status": "liked"}), 200
+
+@app.route('/unlike/<int:messageId>', methods=['POST'])
+@jwt_required()
+def unlikeMessage(messageId):
+    follower = get_jwt_identity()
+    unlikeMessage = """
+    DELETE FROM likes WHERE username = ? AND messageid = ?
+    """
+    cur = _conn.cursor()
+    with _conn:
+        cur.execute(unlikeMessage, [follower, messageId])
+    return jsonify({"status": "unliked"}), 200
 
 @app.route('/follow/<followinguser>', methods=['POST'])
 @jwt_required()
