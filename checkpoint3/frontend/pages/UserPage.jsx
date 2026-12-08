@@ -2,55 +2,183 @@ import { useNavigate } from 'react-router-dom';
 import './Homepage.css'
 import {useEffect, useState} from "react";
 import Navbar from './Navbar.jsx';
+import { Link } from 'react-router-dom';
 
 
-function Followers(){
-    // const listFollowers = followers()
-    // const followers = listFollowers.map( (follower) =>
-    //      <tr key={follower.id}>
-    //         <td>{follower.user}</td>
-    //         <td>{follower.time}</td>
-    //     </tr>
-    // )
+function Followers({expandList}){
+    const [currentUser, setCurrentUser] = useState('');
+    const [followers, setFollowers] = useState([]);
+    const [offset, setOffset] = useState(0);
+    const [isLast, setIsLast] = useState(true);
+    const [error, setError] = useState('');
+
+    useEffect(() => {
+        fetch('http://localhost:5000/currentUser', {
+            method: 'GET',
+            credentials: 'include',
+        })
+            .then((res) => {
+                if (!res.ok) throw new Error('Could not load current user.');
+                return res.json();
+            })
+            .then((data) => {
+                setCurrentUser(data.username);
+            })
+            .catch((err) => {
+                setError(err.message);
+            });
+    }, []);
+
+    useEffect(() => {
+        if (!currentUser) return;
+
+        const params = new URLSearchParams({
+            offset: String(offset),
+            followinguser: currentUser,
+            strictfollowinguser: 'true',
+        });
+
+        fetch(`http://localhost:5000/searchFollows?${params.toString()}`, {
+            method: 'GET',
+            credentials: 'include',
+        })
+            .then((res) => {
+                if (!res.ok) throw new Error('Could not load followers.');
+                return res.json();
+            })
+            .then((data) => {
+                setError('');
+                setFollowers(data.results ?? []);
+                setIsLast(Boolean(data.last));
+            })
+            .catch((err) => {
+                setError(err.message);
+            });
+    }, [currentUser, offset]);
+
+    if (error) return <p role="alert">{error}</p>;
+
     return (
-        <table> 
-            <thead>
-                <tr>
-                    <th>User</th>
-                    <th>Timestamp of following</th>
-                </tr>
-            
-            </thead>
-            <tbody>
-                {/* {followers} */}
-            </tbody>
-        </table>
+        <div>
 
+            <table>
+                <thead>
+                    <tr>
+                        <th>Follower</th>
+                        <th>Followed At</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {followers.slice(0,5).map((item, index) => (
+                        <tr key={`${item.follower}-${item.followinguser}-${index}`}>
+                            <td>
+                                <Link to={`/user/${item.follower}`}>{item.follower}</Link>
+                            </td>
+                            <td>{item.followtime}</td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+            {followers.length > 5 && (
+                <button onClick={expandList}>Expand List of Followers</button>
+            )}
+        </div>
     )
 }
 
-function Following(){
-    // const listFollowers = following()
-    // const followers = listFollowers.map( (follower) =>
-    //      <tr key={follower.id}>
-    //         <td>{follower.user}</td>
-    //         <td>{follower.time}</td>
-    //     </tr>
-    // )
-    return (
-        <table> 
-            <thead>
-                <tr>
-                    <th>User</th>
-                    <th>Timestamp of when they followed you</th>
-                </tr>
-            
-            </thead>
-            <tbody>
-                {/* {followers} */}
-            </tbody>
-        </table>
+function Following({expandList}) {
+    const [currentUser, setCurrentUser] = useState('');
+    const [following, setFollowing] = useState([]);
+    const [offset, setOffset] = useState(0);
+    const [isLast, setIsLast] = useState(true);
+    const [error, setError] = useState('');
+    const [refresh, triggerRefresh] = useState(0);
 
+    useEffect(() => {
+        fetch('http://localhost:5000/currentUser', {
+            method: 'GET',
+            credentials: 'include',
+        })
+            .then((res) => {
+                if (!res.ok) throw new Error('Could not load current user.');
+                return res.json();
+            })
+            .then((data) => {
+                setCurrentUser(data.username);
+            })
+            .catch((err) => {
+                setError(err.message);
+            });
+    }, []);
+
+    useEffect(() => {
+        if (!currentUser) return;
+
+        const params = new URLSearchParams({
+            offset: String(offset),
+            follower: currentUser,
+            strictfollower: 'true',
+        });
+
+        fetch(`http://localhost:5000/searchFollows?${params.toString()}`, {
+            method: 'GET',
+            credentials: 'include',
+        })
+            .then((res) => {
+                if (!res.ok) throw new Error('Could not load following users.');
+                return res.json();
+            })
+            .then((data) => {
+                setError('');
+                setFollowing(data.results ?? []);
+                setIsLast(Boolean(data.last));
+            })
+            .catch((err) => {
+                setError(err.message);
+            });
+    }, [currentUser, offset, refresh]);
+
+    const runAction = async ( messageId) => {
+        const res = await fetch(`http://localhost:5000/unfollow/${messageId}`, {
+            method: 'POST',
+            credentials: 'include',
+        });
+        if (!res.ok) {
+            const data = await res.json.catch(() => ({}))
+            alert(data.error || 'Action failed');
+            return;
+        }
+        triggerRefresh((c) => c + 1)
+    };
+
+    if (error) return <p role="alert">{error}</p>;
+
+    return (
+        <div>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Following User</th>
+                        <th>Followed At</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {following.slice(0,5).map((item, index) => (
+                        <tr key={`${item.follower}-${item.followinguser}-${index}`}>
+                            <td>
+                                <Link to={`/user/${item.followinguser}`}>{item.followinguser}</Link>
+                            </td>
+                            <td>{item.followtime}</td>
+                            <td><button onClick={() => runAction(item.followinguser)}>Unfollow</button></td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+            {following.length > 5 && (
+                <button onClick={expandList}>Expand List of Users Following</button>
+            )}
+        </div>
     )
 }
 
@@ -186,14 +314,14 @@ export default function UserPage() {
 
             <div className="course-card">
                 <h1 className="header">List of Followers</h1>
-                <Followers type="follow"/>
+                <Followers expandList={handleFollower}/>
             </div>
-            <button onClick={handleFollower}>Expand List of Followers</button>
+
             <div className="course-card">
                 <h1 className="header">Following Users</h1>
-                <Following type="following"/>
+                <Following expandList={handleFollowing}/>
             </div>
-            <button onClick={handleFollowing}>Expand List of Following Users</button>
+
             <div className="course-card">
                 <h1 className="header">Blocked</h1>
                 <Blocked />

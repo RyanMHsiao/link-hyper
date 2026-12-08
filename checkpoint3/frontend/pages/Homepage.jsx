@@ -62,15 +62,27 @@ function Leaderboard({time}){
     )
 }
 
-function LeaderboardFollow({time, type}){
-    // const listOfArtifacts = returnArtifactsFollow(time, type)
-    // const top10 = listOfArtifacts.map( (artifact, index) =>
-    //      <tr key={artifact.id}>
-    //         <td>{index + 1}</td>
-    //         <td>{artifact.name}</td>
-    //         <td>{artifact.click}</td>
-    //     </tr>
-    // )
+function LeaderboardFollowers(){
+    const [message, setMessage] = useState([]);
+    const [error, setError] = useState('');
+    useEffect(() => {
+        fetch(`http://localhost:5000/getFollowerVertex`, {
+            method: 'GET',
+            credentials: 'include',
+        })
+            .then((res) => {
+                if (!res.ok) throw new Error('Could not load follower Messages');
+                return res.json();
+            })
+            .then((data) => {
+                setError('');
+                setMessage(data.results ?? []);
+            })
+            .catch((err) => {
+                setError(err.message);
+            });
+    }, []);
+    if (error) return <p role="alert">{error}</p>;
     return (
         <table> 
             <thead>
@@ -82,7 +94,60 @@ function LeaderboardFollow({time, type}){
             
             </thead>
             <tbody>
-                {/* {top10} */}
+                {message.slice(0,10).map((vertex, index) =>(
+                    <tr key={index}>
+                        <td>{index + 1}</td>
+                        <td>{vertex.vertexname}</td>
+                        <td>{vertex.count}</td>
+                    </tr>
+
+                ))}
+            </tbody>
+        </table>
+
+    )
+}
+
+function LeaderboardFollowing(){
+    const [message, setMessage] = useState([]);
+    const [error, setError] = useState('');
+    useEffect(() => {
+        fetch(`http://localhost:5000/getFollowingVertex`, {
+            method: 'GET',
+            credentials: 'include',
+        })
+            .then((res) => {
+                if (!res.ok) throw new Error('Could not load following Messages');
+                return res.json();
+            })
+            .then((data) => {
+                setError('');
+                setMessage(data.results ?? []);
+            })
+            .catch((err) => {
+                setError(err.message);
+            });
+    }, []);
+    if (error) return <p role="alert">{error}</p>;
+    return (
+        <table> 
+            <thead>
+                <tr>
+                    <th>Position</th>
+                    <th>Artifact Name</th>
+                    <th>Clicks</th>
+                </tr>
+            
+            </thead>
+            <tbody>
+                {message.slice(0,10).map((vertex, index) =>(
+                    <tr key={index}>
+                        <td>{index + 1}</td>
+                        <td>{vertex.vertexname}</td>
+                        <td>{vertex.count}</td>
+                    </tr>
+
+                ))}
             </tbody>
         </table>
 
@@ -166,11 +231,11 @@ export default function Homepage() {
 
             <div className="course-card">
                 <h1 className="header">Top Artifacts by your Followers This Week</h1>
-                <LeaderboardFollow time="week" type="follower"/>
+                <LeaderboardFollowers/>
             </div>
             <div className="course-card">
                 <h1 className="header">Top Artifacts by People who you Follow This Week</h1>
-                <LeaderboardFollow time="week" type="following"/>
+                <LeaderboardFollowing/>
             </div>
             <div className="course-card">
                 <h1 className="header">Top Artifacts this Week</h1>

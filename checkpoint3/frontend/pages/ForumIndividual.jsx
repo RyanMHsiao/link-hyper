@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useParams } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import Navbar from './Navbar';
@@ -63,7 +64,7 @@ function MessageList({id}) {
                 <tbody>
                     {message.map((message, index) => (
                         <tr key={message.id ?? index}>
-                            <td>{message.poster}</td>
+                            <td><Link to={`/user/${message.poster}`}>{message.poster}</Link></td>
                             <td>{message.content}</td>
                             <td>{message.posttime}</td>
                             <td>{message.likeCount}</td>
