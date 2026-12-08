@@ -9,6 +9,7 @@ export default function Followers() {
     const [offset, setOffset] = useState(0);
     const [isLast, setIsLast] = useState(true);
     const [error, setError] = useState('');
+    const [refresh, triggerRefresh] = useState(0);
 
     useEffect(() => {
         fetch('http://localhost:5000/currentUser', {
@@ -41,7 +42,7 @@ export default function Followers() {
             credentials: 'include',
         })
             .then((res) => {
-                if (!res.ok) throw new Error('Could not load followers.');
+                if (!res.ok) throw new Error('Could not load following users.');
                 return res.json();
             })
             .then((data) => {
@@ -52,9 +53,25 @@ export default function Followers() {
             .catch((err) => {
                 setError(err.message);
             });
-    }, [currentUser, offset]);
+    }, [currentUser, offset, refresh]);
+
+    const runAction = async ( type, username) => {
+        const res = await fetch(`http://localhost:5000/${type}/${username}`, {
+            method: 'POST',
+            credentials: 'include',
+        });
+        if (!res.ok) {
+            const data = await res.json.catch(() => ({}))
+            alert(data.error || 'Action failed');
+            return;
+        }
+        triggerRefresh((c) => c + 1)
+    };
 
     if (error) return <p role="alert">{error}</p>;
+
+    const handleFollow = (messageId) => runAction('follow', messageId);
+    const handleUnfollow = (messageId) => runAction('unfollow', messageId);
 
     return (
         <div>
@@ -75,6 +92,9 @@ export default function Followers() {
                                 <Link to={`/user/${item.follower}`}>{item.follower}</Link>
                             </td>
                             <td>{item.followtime}</td>
+                            <td>
+                                {item.followback ? (<button onClick={() => handleUnfollow(item.follower)}>Unfollow</button>) : (<button onClick={() => handleFollow(item.follower)}>Follow</button>)}
+                            </td>
                         </tr>
                     ))}
                 </tbody>
