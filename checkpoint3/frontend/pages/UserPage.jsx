@@ -342,7 +342,8 @@ export default function UserPage() {
                 <h1 className="header">Following Users</h1>
                 <Following expandList={handleFollowing} refresh={refresh} onChange={refreshList}/>
             </div>
-
+		</div>
+		/*
             <div className="course-card">
                 <h1 className="header">Blocked</h1>
                 <Blocked />
@@ -360,5 +361,6 @@ export default function UserPage() {
 
         
         </div>
+		*/
     )
 }

@@ -237,6 +237,8 @@ export default function Homepage() {
                 <h1 className="header">Top Artifacts by People who you Follow This Week</h1>
                 <LeaderboardFollowing/>
             </div>
+		</div>
+		/*
             <div className="course-card">
                 <h1 className="header">Top Artifacts this Week</h1>
                 <Leaderboard time="week"/>
@@ -260,5 +262,6 @@ export default function Homepage() {
 
         
         </div>
+		*/
     )
 }
