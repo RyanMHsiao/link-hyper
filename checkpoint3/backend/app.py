@@ -1,13 +1,8 @@
-from flask import Flask, jsonify, request, redirect, send_from_directory
-from flask_jwt_extended import set_access_cookies, create_access_token, JWTManager, jwt_required, get_jwt_identity, unset_jwt_cookies, decode_token
+from flask import Flask, jsonify, request, redirect
+from flask_jwt_extended import set_access_cookies, create_access_token, JWTManager, jwt_required, get_jwt_identity, unset_jwt_cookies
 from flask_cors import CORS
-from flask_admin import Admin
-from flask_admin.base import MenuLink
 from dotenv import load_dotenv
-from flask_bcrypt import Bcrypt
 import os
-from flask_socketio import SocketIO, join_room, leave_room, send, emit
-import random, string
 import sqlite3
 from sqlite3 import Error
 import time
@@ -15,7 +10,6 @@ import time
 app = Flask(__name__)
 CORS(app, supports_credentials=True, origins=["http://localhost:5173"])
 
-admin = Admin(app, name="User Info Admin")
 load_dotenv()
 app.config["SECRET_KEY"] = os.getenv("REGULAR_SECRET")
 app.config["JWT_SECRET_KEY"] = os.getenv("JWT_SECRET")
@@ -24,7 +18,7 @@ app.config["JWT_COOKIE_SECURE"] = False
 app.config["JWT_COOKIE_CSRF_PROTECT"] = False # For development purposes
 jwt = JWTManager(app)
 
-database = r"db.sqlite"
+database = r"Checkpoint3-dbase.sqlite3"
 
 def openConnection(_dbFile):
     conn = None
@@ -53,7 +47,7 @@ def login():
     username = data.get('username')
     password = data.get('password')
     cur = _conn.cursor()
-    user = cur.execute("SELECT * FROM user WHERE username = ?", [username]).fetchone()
+    user = cur.execute("SELECT * FROM user WHERE username = ? AND password = ?", [username, password]).fetchone()
     if user is None:
         return jsonify({"error": "Invalid credentials"}), 401
     access_token = create_access_token(identity=str(user[0]))
