@@ -1,11 +1,23 @@
+# This file was made to test queries and modifications of the database
+# before the frontend of the app was implemented.
+# It continues to be useful now that the frontend is implemented
+# because it allows for programmatic testing as opposed to the manual
+# testing that is more naturally done with the frontend.
+
 import sqlite3
 from sqlite3 import Error
-
 import time
 
-def jsonify(obj): # To later replace with from flask import jsonify
+# Identity function here to facilitate easier conversion to endpoint code
+def jsonify(obj):
     return obj
 
+# There are several functions that simply create the various entities
+# Validation is done in Python, but the program fails gracefully
+# in case there is an unexpected error.
+# The names are prefixed with create_ and end with the name of the relation
+# The order of the arguments mostly, but does not exactly follow the order
+# of the attributes as defined in the schema file (unchanged from Checkpoint 2)
 def create_user(username, password):
     if "/" in username: # Could add unicode check, other invalid chars
         return jsonify({"error": "Username cannot contain '/'"}), 400
@@ -170,6 +182,8 @@ def create_arc(arccanonid, arcname, creator, arcdescription=""):
         return jsonify({"error": "User does not exist"}), 400
     cur.execute(insert, [arccanonid, arcname, arcdescription, creator, int(time.time())])
 
+# The openConnection and closeConnection functions are copied from the lab
+
 def openConnection(_dbFile):
     print("++++++++++++++++++++++++++++++++++")
     print("Open database: ", _dbFile)
@@ -186,9 +200,6 @@ def openConnection(_dbFile):
 def closeConnection(_conn, _dbFile):
     print("++++++++++++++++++++++++++++++++++")
 
-    print("Dropping views:", _dbFile) # Useful for testing
-    cur = _conn.cursor()
-
     print("Close database: ", _dbFile)
     try:
         _conn.close()
@@ -197,6 +208,11 @@ def closeConnection(_conn, _dbFile):
         print(e)
     print("++++++++++++++++++++++++++++++++++")
 
+# The tests for all the functions are run in this function
+# It expects a database file named "db.sqlite"
+# This name is used to avoid confusion with the version to be submitted,
+# which is Checkpoint3-dbase.sqlite3
+# The functions generally return None on success
 def main():
     database = r"db.sqlite"
 
