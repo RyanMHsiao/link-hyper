@@ -53,7 +53,7 @@ def login():
     username = data.get('username')
     password = data.get('password')
     cur = _conn.cursor()
-    user = cur.execute("SELECT * FROM user WHERE username = ?", [username]).fetchone()
+    user = cur.execute("SELECT * FROM user WHERE username = ? AND password = ?", [username, password]).fetchone()
     if user is None:
         return jsonify({"error": "Invalid credentials"}), 401
     access_token = create_access_token(identity=str(user[0]))
