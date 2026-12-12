@@ -59,7 +59,7 @@ def main():
     random.seed(111)
     # Arbitrarily chose 100 adjectives
 
-    database = r"db.sqlite"
+    database = r"Checkpoint3-dbase.sqlite3"
 
     # create a database connection
     conn = openConnection(database)

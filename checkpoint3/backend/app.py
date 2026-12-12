@@ -24,7 +24,7 @@ app.config["JWT_COOKIE_SECURE"] = False
 app.config["JWT_COOKIE_CSRF_PROTECT"] = False # For development purposes
 jwt = JWTManager(app)
 
-database = r"db.sqlite"
+database = r"Checkpoint3-dbase.sqlite3"
 
 def openConnection(_dbFile):
     conn = None
