@@ -1341,28 +1341,10 @@ if __name__ == '__main__':
     FROM forumthread
     UNION ALL
     SELECT 'message' AS rel,
-           CAST(messageid AS TEXT) AS id1,
+           CAST(forumthreadid AS TEXT) AS id1,
            CAST(poster AS TEXT) AS id2,
            'messageid:' || messageid || ';forumthreadid:' || forumthreadid || ';content:' || content || ';poster:' || poster || ';' AS data
     FROM message
-    UNION ALL
-    SELECT 'follows' AS rel,
-           CAST(follower AS TEXT) AS id1,
-           CAST(followinguser AS TEXT) AS id2,
-           'follower:' || follower || ';followinguser:' || followinguser || ';' AS data
-    FROM follows
-    UNION ALL
-    SELECT 'likes' AS rel,
-           CAST(username AS TEXT) AS id1,
-           CAST(messageid AS TEXT) AS id2,
-           'username:' || username || ';messageid:' || messageid || ';' AS data
-    FROM likes
-    UNION ALL
-    SELECT 'favorites' AS rel,
-           CAST(username AS TEXT) AS id1,
-           CAST(vertexid AS TEXT) AS id2,
-           'username:' || username || ';vertexid:' || vertexid || ';' AS data
-    FROM favorites
     UNION ALL
     SELECT 'vertexcanon' AS rel,
            CAST(vertexcanonid AS TEXT) AS id1,

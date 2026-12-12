@@ -23,7 +23,7 @@ function Forum(){
                 <tr>
                     <th>Position</th>
                     <th>Forum Name</th>
-                    <th>Clicks</th>
+                    <th>Favorites</th>
                 </tr>
             
             </thead>
@@ -50,7 +50,7 @@ function Leaderboard({time}){
                 <tr>
                     <th>Position</th>
                     <th>Artifact Name</th>
-                    <th>Clicks</th>
+                    <th>Favorites</th>
                 </tr>
             
             </thead>
@@ -89,7 +89,7 @@ function LeaderboardFollowers(){
                 <tr>
                     <th>Position</th>
                     <th>Artifact Name</th>
-                    <th>Clicks</th>
+                    <th>Favorites</th>
                 </tr>
             
             </thead>
@@ -135,7 +135,7 @@ function LeaderboardFollowing(){
                 <tr>
                     <th>Position</th>
                     <th>Artifact Name</th>
-                    <th>Clicks</th>
+                    <th>Favorites</th>
                 </tr>
             
             </thead>
@@ -230,13 +230,15 @@ export default function Homepage() {
             <Navbar />
 
             <div className="course-card">
-                <h1 className="header">Top Artifacts by your Followers This Week</h1>
+                <h1 className="header">Top Artifacts by your Followers</h1>
                 <LeaderboardFollowers/>
             </div>
             <div className="course-card">
-                <h1 className="header">Top Artifacts by People who you Follow This Week</h1>
+                <h1 className="header">Top Artifacts by People who you Follow</h1>
                 <LeaderboardFollowing/>
             </div>
+		</div>
+		/*
             <div className="course-card">
                 <h1 className="header">Top Artifacts this Week</h1>
                 <Leaderboard time="week"/>
@@ -260,5 +262,6 @@ export default function Homepage() {
 
         
         </div>
+		*/
     )
 }
