@@ -8,6 +8,8 @@ import sqlite3
 from sqlite3 import Error
 import time
 
+from util import openConnection, closeConnection
+
 # Identity function here to facilitate easier conversion to endpoint code
 def jsonify(obj):
     return obj
@@ -181,32 +183,6 @@ def create_arc(arccanonid, arcname, creator, arcdescription=""):
     if not cur.execute(valid_user, [creator]).fetchone()[0]:
         return jsonify({"error": "User does not exist"}), 400
     cur.execute(insert, [arccanonid, arcname, arcdescription, creator, int(time.time())])
-
-# The openConnection and closeConnection functions are copied from the lab
-
-def openConnection(_dbFile):
-    print("++++++++++++++++++++++++++++++++++")
-    print("Open database: ", _dbFile)
-    conn = None
-    try:
-        conn = sqlite3.connect(_dbFile)
-        print("success")
-    except Error as e:
-        print(e)
-    print("++++++++++++++++++++++++++++++++++")
-
-    return conn
-
-def closeConnection(_conn, _dbFile):
-    print("++++++++++++++++++++++++++++++++++")
-
-    print("Close database: ", _dbFile)
-    try:
-        _conn.close()
-        print("success")
-    except Error as e:
-        print(e)
-    print("++++++++++++++++++++++++++++++++++")
 
 # The tests for all the functions are run in this function
 # It expects a database file named "db.sqlite"

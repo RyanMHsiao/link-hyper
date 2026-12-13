@@ -3,3 +3,4 @@ checkpoint2/*.class
 checkpoint2/db.sqlite.backup
 checkpoint3/frontend/node_modules
 checkpoint3/.vscode
+checkpoint3/backend/__pycache__
