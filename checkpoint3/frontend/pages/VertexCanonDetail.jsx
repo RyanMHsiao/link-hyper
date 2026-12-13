@@ -1,3 +1,6 @@
+// Shows the list of vertexes within a vertex canon ordered by catalogue time
+// THe User may also create a new vertex from this page by providing a name
+
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import Navbar from './Navbar';

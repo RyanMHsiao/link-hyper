@@ -1,3 +1,10 @@
+# This is the main file of the backend
+# It is quite long, but keeping all the flask endpoints in one file is less
+# error-prone than splitting the file into multiple parts
+# Most of the file is taken up by definitions of the endpoints, so you are
+# encouraged to search for the relevant path
+# At the end there is some code that is executed if name is "__main__"
+
 from flask import Flask, jsonify, request, redirect
 from flask_jwt_extended import set_access_cookies, create_access_token, JWTManager, jwt_required, get_jwt_identity, unset_jwt_cookies
 from flask_cors import CORS
@@ -6,6 +13,8 @@ import os
 import sqlite3
 from sqlite3 import Error
 import time
+
+from util import formatTime, escapeLikeKeyword, buildSearchParameters
 
 app = Flask(__name__)
 CORS(app, supports_credentials=True, origins=["http://localhost:5173"])
@@ -20,6 +29,9 @@ jwt = JWTManager(app)
 
 database = r"Checkpoint3-dbase.sqlite3"
 
+# The definitions of openConnection and closeConnection from util
+# cannot be used because that causes issues with the connection being
+# in the wrong thread
 def openConnection(_dbFile):
     conn = None
     try:
@@ -36,10 +48,9 @@ def closeConnection(_conn, _dbFile):
 
 _conn = openConnection(database)
 
-def formatTime(theTime):
-    if theTime is None:
-        return 'TBD'
-    return time.strftime("%Y/%m/%d", time.localtime(theTime))
+# Below are many endpoint definitions
+# Their purposes are explained well by the path names
+# We follow a REST-like design philosophy, at least for the methods used
 
 @app.route('/api/login', methods=['POST'])
 def login():
@@ -55,6 +66,22 @@ def login():
     set_access_cookies(response, access_token)
     return response
 
+@app.route('/api/signup', methods=['POST'])
+def signup():
+    data = request.get_json()
+    username = data.get('username')
+    password = data.get('password')
+    cur = _conn.cursor()
+    user = cur.execute("SELECT * FROM user WHERE username = ?", [username]).fetchone()
+    if user is not None:
+        return jsonify({"error": "Username taken"}), 401
+    insert = "INSERT INTO user(username, password, jointime) VALUES(?, ?, ?)"
+    cur.execute(insert, [username, password, int(time.time())])
+    access_token = create_access_token(identity=str(username))
+    response = jsonify({'access_token': access_token, 'userType': 'user'})
+    set_access_cookies(response, access_token)
+    return response
+
 @app.route('/logOut', methods=['GET', 'POST'])
 def logout():
     response = redirect('http://localhost:5173/')
@@ -66,54 +93,11 @@ def logout():
 def currentUser():
     return jsonify({"username": get_jwt_identity()}), 200
 
-# TODO update this to be more like the OtherUser.jsx
 @app.route('/inspectForum/<int:forumthreadid>', methods=['GET'])
 def inspectForum(forumthreadid):
     cur = _conn.cursor()
-    response = jsonify({'none': 'todo'})
+    response = jsonify({'none': 'messages list is in a different endpoint'})
     return response
-
-def escape_like_keyword(kw):
-    if not kw:
-        return ""
-    escaped = (
-        kw.replace("\\", "\\\\")
-          .replace("%", "\\%")
-          .replace("_", "\\_")
-    )
-    return escaped
-
-# Function that takes a list of searchable fields and creates
-# named parameters to be put into an SQL statement.
-# Designed for SQL statements that get a list of items based on
-# whether specific fields are text matches.
-# Search functions are also used in cases of listing with no condition
-def build_search_parameters(args, searchable_fields, page_size=10):
-    offset_raw = args.get('offset', '0')
-    try:
-        offset = max(0, int(offset_raw))
-    except ValueError:
-        offset = 0
-
-    params = {
-        "fetch_limit": page_size + 1,
-        "offset": offset,
-    }
-
-    for field in searchable_fields:
-        raw_val = args.get(field, '')
-        is_strict = args.get(f"strict{field}", '') == 'true'
-        escaped = escape_like_keyword(raw_val)
-        if is_strict:
-            pattern = escaped
-        elif escaped == '':
-            pattern = '%'
-        else:
-            pattern = f"%{escaped}%"
-
-        params[f"{field}_pattern"] = pattern
-
-    return params
 
 # For the user-facing general search function
 @app.route('/searchPublicTupleData', methods=['GET'])
@@ -135,7 +119,7 @@ def searchPublicTupleData():
     }
     for i, kw in enumerate(raw_keywords):
         params[f"kw{i}_active"] = 1 if kw != "" else 0
-        params[f"kw{i}_pat"] = f"%{escape_like_keyword(kw)}%"
+        params[f"kw{i}_pat"] = f"%{escapeLikeKeyword(kw)}%"
         params[f"kw{i}_len"] = len(kw) if kw != "" else 0
 
     query = """
@@ -193,7 +177,7 @@ def searchPublicTupleData():
 @jwt_required()
 def returnFollowingVertex():
     cur = _conn.cursor()
-    params = build_search_parameters(request.args, [], page_size=50)
+    params = buildSearchParameters(request.args, [], page_size=50)
     params["username"] = get_jwt_identity()
 
     query = """
@@ -232,7 +216,7 @@ def returnFollowingVertex():
 @jwt_required()
 def returnFollowerVertex():
     cur = _conn.cursor()
-    params = build_search_parameters(request.args, [], page_size=50)
+    params = buildSearchParameters(request.args, [], page_size=50)
     params["username"] = get_jwt_identity()
 
     query = """
@@ -273,7 +257,7 @@ def returnFollowerVertex():
 @jwt_required()
 def searchMessage(forumID):
     cur = _conn.cursor()
-    params = build_search_parameters(request.args, [], page_size=50)
+    params = buildSearchParameters(request.args, [], page_size=50)
     params["forumID"] = forumID
     params["username"] = get_jwt_identity()
 
@@ -346,7 +330,7 @@ def sendMessage(forumID):
 def searchForums():
     cur = _conn.cursor()
 
-    params = build_search_parameters(
+    params = buildSearchParameters(
         request.args,
         ['forumthreadname', 'originalposter'],
         page_size=10,
@@ -389,7 +373,7 @@ def searchForums():
 @jwt_required()
 def searchForumList():
     cur = _conn.cursor()
-    params = build_search_parameters(request.args, [], page_size=10)
+    params = buildSearchParameters(request.args, [], page_size=10)
 
     query = """
         WITH matched_forums AS (
@@ -439,7 +423,7 @@ def searchForumList():
 @jwt_required()
 def searchFollows():
     cur = _conn.cursor()
-    params = build_search_parameters(
+    params = buildSearchParameters(
         request.args,
         ['follower', 'followinguser'],
         page_size=10,
@@ -486,7 +470,7 @@ def searchFollows():
 @jwt_required()
 def searchVertexCanonList():
     cur = _conn.cursor()
-    params = build_search_parameters(request.args, [], page_size=10)
+    params = buildSearchParameters(request.args, [], page_size=10)
 
     query = """
         WITH matched_canons AS (
@@ -536,7 +520,7 @@ def searchVertexCanonList():
 @jwt_required()
 def searchVertexCanonVertexes(vertexcanonid):
     cur = _conn.cursor()
-    params = build_search_parameters(request.args, [], page_size=10)
+    params = buildSearchParameters(request.args, [], page_size=10)
     params["vertexcanonid"] = vertexcanonid
 
     query = """
@@ -687,7 +671,7 @@ def unfavoriteVertex(vertexid):
 @jwt_required()
 def searchReadableInternalLink():
     cur = _conn.cursor()
-    params = build_search_parameters(
+    params = buildSearchParameters(
         request.args,
         ['fromvertexid', 'tovertexid'],
         page_size=10,
@@ -752,7 +736,7 @@ def searchReadableInternalLink():
 @jwt_required()
 def searchArcCanonList():
     cur = _conn.cursor()
-    params = build_search_parameters(request.args, [], page_size=10)
+    params = buildSearchParameters(request.args, [], page_size=10)
 
     query = """
         WITH matched_canons AS (
@@ -802,7 +786,7 @@ def searchArcCanonList():
 @jwt_required()
 def searchArcCanonArcs(arccanonid):
     cur = _conn.cursor()
-    params = build_search_parameters(request.args, [], page_size=10)
+    params = buildSearchParameters(request.args, [], page_size=10)
     params["arccanonid"] = arccanonid
 
     query = """
@@ -913,7 +897,7 @@ def getArc(arcid):
 @jwt_required()
 def searchArcInternalLinks(arcid):
     cur = _conn.cursor()
-    params = build_search_parameters(request.args, [], page_size=10)
+    params = buildSearchParameters(request.args, [], page_size=10)
     params["arcid"] = arcid
 
     query = """
@@ -975,7 +959,7 @@ def searchArcInternalLinks(arcid):
 @jwt_required()
 def searchReadableFavorites():
     cur = _conn.cursor()
-    params = build_search_parameters(request.args, [], page_size=10)
+    params = buildSearchParameters(request.args, [], page_size=10)
     params["username"] = get_jwt_identity()
 
     query = """
@@ -1301,10 +1285,11 @@ def createArcCanon(arccanonname):
         cur.execute(insert, [arccanonname, creator, int(time.time())])
     return jsonify({"status": "created"}), 201
 
-# TODO: Organize this stuff better
-# Put initialization stuff into a file, search stuff into a file,
-# state change endpoints into a file
 if __name__ == '__main__':
+    # Before the app runs, some views are created to be used in some of the queries
+    # The views are dropped before creation rather than after the program termintaes
+    # THis is to ensure edits apply properly and avoid unexpected behavior
+    # In the last line, the flask app is run
     cur = _conn.cursor()
     cur.execute("DROP VIEW IF EXISTS forumlist")
     cur.execute("""

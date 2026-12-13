@@ -1,3 +1,8 @@
+// Provides the detailed, human readable information for a particular vertex
+// This means a list of internallinks which the vertex leads to, and another list where the vertex comes from
+// This page also supports adding the vertex as a favorite, which in this iteration of the project is significant
+// because it enables the creation of an internallink involving this vertex
+
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import Navbar from './Navbar';

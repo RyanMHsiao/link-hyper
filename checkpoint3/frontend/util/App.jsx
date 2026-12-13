@@ -1,3 +1,6 @@
+// This file contains the routing for all the pages of the frontend
+// There is no further logic in here, so inspect pages individually for details
+
 // import { useState } from 'react'
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 // import './App.css'

@@ -1,3 +1,7 @@
+// This file implements the page for the list of arcs in an arc canon
+// The arcs are sorted by creation date
+// The user may create a new arc in the arc canon by entering a name and pressing a button
+
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import Navbar from './Navbar';

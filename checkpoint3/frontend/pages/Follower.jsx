@@ -1,3 +1,6 @@
+// Implements the list of users who follow the logged-in user
+// Those users can be followed back from this list
+
 import { Link } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import Navbar from './Navbar';

@@ -1,3 +1,6 @@
+// Shows the list of vertex canons sorted by most recent vertex creation
+// The user may also create a new vertex canon from the page by providing a name
+
 import { Link } from 'react-router-dom';
 import { useCallback, useEffect, useState } from 'react';
 import Navbar from './Navbar';

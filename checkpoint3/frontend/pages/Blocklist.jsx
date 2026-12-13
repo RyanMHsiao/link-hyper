@@ -1,3 +1,5 @@
+// This page is currently unused and contains some outdated code
+
 import { useNavigate } from 'react-router-dom';
 import './Homepage.css'
 import {useEffect, useState} from "react";

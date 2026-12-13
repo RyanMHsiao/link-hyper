@@ -1,3 +1,6 @@
+// Implements the display of individual forums, most importantly the messages
+// Users can like messages and send their own message
+
 import { Link } from 'react-router-dom';
 import { useParams } from 'react-router-dom';
 import { useEffect, useState } from 'react';

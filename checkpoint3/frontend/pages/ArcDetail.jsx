@@ -1,3 +1,6 @@
+// Displays the description of an arc and the internal links that involve the arc
+// Also supports the creation of internal links inolving the current arc and any two vertexes that are favorited
+
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import Navbar from './Navbar';

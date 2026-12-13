@@ -1,3 +1,7 @@
+// This implements the page for the list of arc canons available from the navbar
+// The arc canons are displayed in order of most recent arc contained
+// The user may also create arc canons by providing a name and pressing a button
+
 import { Link } from 'react-router-dom';
 import { useCallback, useEffect, useState } from 'react';
 import Navbar from './Navbar';
