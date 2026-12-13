@@ -1,3 +1,10 @@
+# This is the main file of the backend
+# It is quite long, but keeping all the flask endpoints in one file is less
+# error-prone than splitting the file into multiple parts
+# Most of the file is taken up by definitions of the endpoints, so you are
+# encouraged to search for the relevant path
+# At the end there is some code that is executed if name is "__main__"
+
 from flask import Flask, jsonify, request, redirect
 from flask_jwt_extended import set_access_cookies, create_access_token, JWTManager, jwt_required, get_jwt_identity, unset_jwt_cookies
 from flask_cors import CORS
@@ -7,7 +14,7 @@ import sqlite3
 from sqlite3 import Error
 import time
 
-from util import openConnection, closeConnection, formatTime, escapeLikeKeyword, buildSearchParameters
+from util import formatTime, escapeLikeKeyword, buildSearchParameters
 
 app = Flask(__name__)
 CORS(app, supports_credentials=True, origins=["http://localhost:5173"])
@@ -22,6 +29,9 @@ jwt = JWTManager(app)
 
 database = r"Checkpoint3-dbase.sqlite3"
 
+# The definitions of openConnection and closeConnection from util
+# cannot be used because that causes issues with the connection being
+# in the wrong thread
 def openConnection(_dbFile):
     conn = None
     try:
@@ -37,6 +47,10 @@ def closeConnection(_conn, _dbFile):
         print(e)
 
 _conn = openConnection(database)
+
+# Below are many endpoint definitions
+# Their purposes are explained well by the path names
+# We follow a REST-like design philosophy, at least for the methods used
 
 @app.route('/api/login', methods=['POST'])
 def login():
@@ -1272,6 +1286,10 @@ def createArcCanon(arccanonname):
     return jsonify({"status": "created"}), 201
 
 if __name__ == '__main__':
+    # Before the app runs, some views are created to be used in some of the queries
+    # The views are dropped before creation rather than after the program termintaes
+    # THis is to ensure edits apply properly and avoid unexpected behavior
+    # In the last line, the flask app is run
     cur = _conn.cursor()
     cur.execute("DROP VIEW IF EXISTS forumlist")
     cur.execute("""
