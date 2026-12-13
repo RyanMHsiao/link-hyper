@@ -1,3 +1,7 @@
+// This login page is pretty standard for a simple flask application
+// Notably, the psasword is unencrypted and thus insecure
+// The reason for that is to make it easier to test user information
+
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import './LoginStyle.css'

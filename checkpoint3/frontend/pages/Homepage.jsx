@@ -1,3 +1,6 @@
+// This is the home page that the user sees upopn logging in
+// Currently the main function of it is to show recent activity from followed users
+
 import { useNavigate } from 'react-router-dom';
 import './Homepage.css'
 // import CourseTable from '../components/shared/CourseTable';

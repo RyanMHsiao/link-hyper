@@ -1,8 +1,14 @@
+// Implements the user-facing search function
+// Search results include messages, arcs, vertexes, forum threads, and more
+// The search runs a wildcard match across all attributes except timestamp
+// app.py contains the details of hwo the search is implemented
+
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Navbar from './Navbar';
 import Pagination from '../util/Pagination';
 
+// An adversarial user can make the keywords more flexible, but count is enforced in the backend
 function parseKeywords(input) {
     const trimmed = input.trim();
     if (!trimmed) return ['', '', '', '', ''];

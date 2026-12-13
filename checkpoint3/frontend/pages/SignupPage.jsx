@@ -1,3 +1,7 @@
+// This page is almost the same as the login page, except the system tries to create a new account
+// rather than checking for an existing account to log in to
+// If the username matches an existing account, the sign up will fail
+
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import './LoginStyle.css'

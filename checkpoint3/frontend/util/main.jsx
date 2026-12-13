@@ -1,3 +1,5 @@
+// THis is a boilerplate wrapper of App.jsx, which in itself just contains routing information
+
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 // import './index.css'

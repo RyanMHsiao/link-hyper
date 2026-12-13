@@ -1,3 +1,6 @@
+// This is the page for the logged in user to look at their own data
+// Most notably this page has a list of users followed and following the logged in user
+
 import { useNavigate } from 'react-router-dom';
 import './Homepage.css'
 import {useEffect, useState} from "react";

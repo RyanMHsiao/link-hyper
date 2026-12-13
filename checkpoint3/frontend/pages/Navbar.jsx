@@ -1,3 +1,6 @@
+// This component is the Navbar that will be used in other pages
+// In addition to the listed items, a sign out option is included
+
 import { useNavigate } from 'react-router-dom';
 
 const NAV_ITEMS = [

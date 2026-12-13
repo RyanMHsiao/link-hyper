@@ -1,3 +1,7 @@
+// Shows the human-readable data of an internal link
+// This is one of few pages in this app that does not have paginated search results or an option to create
+// The main purpose of this page is to give the usually unnecessary details of an internal link
+
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import Navbar from './Navbar';

@@ -1,3 +1,7 @@
+// This is the page for any user other than the currently logged in user
+// If the logged in user clicks on this page for themself, they are redirected to the specialized self user page
+// On this page the user may be followed, blocked, unfollowed, or unblocked
+
 import { useParams, useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import Navbar from './Navbar';

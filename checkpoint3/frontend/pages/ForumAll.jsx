@@ -1,3 +1,6 @@
+// Implements the list of forum threads available to the user
+// Forum threads are sorted by the post time of the most recent message
+
 import { Link } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import Navbar from './Navbar';
