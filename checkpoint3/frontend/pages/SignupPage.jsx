@@ -5,23 +5,24 @@ import './LoginStyle.css'
 export default function Signup() {
     const navigate = useNavigate();
     const [user, setUser] = useState('');
-    const [email, setEmail] = useState('');
     const [pass, setPass] = useState('');
     const [typingPassword, setTypingPassword] = useState(false);
 
     const handleSignup = async (e) => {
         e.preventDefault();
-        const response = await fetch('/api/signup', {
+		const response = await fetch('http://localhost:5000/api/signup', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
             credentials: 'include',
-            body: JSON.stringify({username:user, email:email, password:pass})
+            body: JSON.stringify({username:user, password:pass})
         });
 
+		console.log(response);
+
         if(response.ok){
-            navigate('/join')
+            navigate('/Homepage')
         } else {
-            alert('Credentials do not match, please try again');
+            alert('Could not register account');
         }
     }
 
@@ -47,16 +48,6 @@ export default function Signup() {
                         value={user}
                         onChange={(e) => setUser(e.target.value)}
                         placeholder="username"
-                        autoComplete="off"
-                    />
-
-                    <label htmlFor="username">Email</label>
-                    <input
-                        id="email"
-                        type="text"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        placeholder="example@email.com"
                         autoComplete="off"
                     />
 

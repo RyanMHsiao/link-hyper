@@ -52,6 +52,22 @@ def login():
     set_access_cookies(response, access_token)
     return response
 
+@app.route('/api/signup', methods=['POST'])
+def signup():
+    data = request.get_json()
+    username = data.get('username')
+    password = data.get('password')
+    cur = _conn.cursor()
+    user = cur.execute("SELECT * FROM user WHERE username = ?", [username]).fetchone()
+    if user is not None:
+        return jsonify({"error": "Username taken"}), 401
+    insert = "INSERT INTO user(username, password, jointime) VALUES(?, ?, ?)"
+    cur.execute(insert, [username, password, int(time.time())])
+    access_token = create_access_token(identity=str(username))
+    response = jsonify({'access_token': access_token, 'userType': 'user'})
+    set_access_cookies(response, access_token)
+    return response
+
 @app.route('/logOut', methods=['GET', 'POST'])
 def logout():
     response = redirect('http://localhost:5173/')
